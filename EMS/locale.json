@@ -1188,7 +1188,13 @@
             " (planned with %s kW, learned from the archive)": " (geplant mit %s kW, aus dem Archiv gelernt)",
             "Measuring the charging speed: the wallbox steps through the charging currents, EMS does not intervene.": "Ladegeschwindigkeit wird gemessen: Die Wallbox fährt die Ladeströme ab, EMS greift nicht ein.",
             "NEW: Charging target plans with the real charging power. Until now the plan assumed \"Max. power\"; a car that charges more slowly missed the target. EMS now uses the charging power measured by ChargerHub (from 0.17.0, measured once when the car is plugged in and charging is price-controlled) or, until then, the power learned from the archive of the wallbox. The planned charging windows are passed to ChargerHub.": "NEU: Ladeziel plant mit der echten Ladeleistung. Bisher rechnete der Plan mit „Max. Leistung“; ein Auto, das langsamer lädt, verfehlte das Ziel. Das EMS nimmt jetzt die vom ChargerHub gemessene Ladeleistung (ab ChargerHub 0.17.0, einmal gemessen beim Anstecken bei preisgesteuertem Laden) oder bis dahin die aus dem Archiv der Wallbox gelernte. Die geplanten Ladefenster gehen an den ChargerHub.",
-            "EMS": "NRG-Stack EMS"
+            "EMS": "NRG-Stack EMS",
+            "Licence key (commercial use only)": "Lizenzschlüssel (nur für gewerbliche Nutzung)",
+            "This system exceeds the private-use limit (PV over 30 kWp or inverter over 30 kW). Commercial use requires a licence. Trial: %d days left. Contact: %s": "Diese Anlage liegt über der Grenze für private Nutzung (PV über 30 kWp oder Wechselrichter über 30 kW). Für gewerbliche Nutzung ist eine Lizenz nötig. Probezeit: noch %d Tage. Kontakt: %s",
+            "The trial has ended. Forecasts and planning are paused until a licence key is entered. Devices are not switched off and no data is deleted. Contact: ": "Die Probezeit ist abgelaufen. Prognose und Planung pausieren, bis ein Lizenzschlüssel eingetragen ist. Es werden keine Geräte abgeschaltet und keine Daten gelöscht. Kontakt: ",
+            "The trial has ended. Forecasts and planning are paused until a licence key is entered. Devices are not switched off and no data is deleted. Contact: dietmar@gureth.eu": "Die Probezeit ist abgelaufen. Prognose und Planung pausieren, bis ein Lizenzschlüssel eingetragen ist. Es werden keine Geräte abgeschaltet und keine Daten gelöscht. Kontakt: dietmar@gureth.eu",
+            "Licensed to %s.": "Lizenziert für %s.",
+            "Licence key present but cannot be verified (PHP sodium missing).": "Lizenzschlüssel vorhanden, kann aber nicht geprüft werden (PHP-Erweiterung sodium fehlt)."
         }
     }
 }

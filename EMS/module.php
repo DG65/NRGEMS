@@ -190,6 +190,7 @@ define('GUID_POWERPRICE', '{9354E28B-4E62-AEE5-8F88-BECA9F3F4F8F}'); // Symcon-S
 define('GUID_WEBFRONT', '{3565B1F2-8F7B-4311-A4B6-1BF1D868F39E}');
 define('GUID_TILE_VISU', '{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}'); // Kachel-Visualisierung (SUITE.md Stolperstein 22)
 
+require_once __DIR__ . '/../libs/NRGLicense.php';
 require_once __DIR__ . '/FormLayout.php';
 require_once __DIR__ . '/Planner.php';
 require_once __DIR__ . '/Inverter.php';
@@ -465,7 +466,8 @@ class EMS extends IPSModule
         // Anlagenwerte als Default -- leer/0 heisst "nicht angegeben".
         $this->RegisterPropertyString('ANL_IBN_Datum',          '');   // TT.MM.JJJJ (deutsch; JJJJ-MM-TT wird ebenfalls verstanden)
         $this->RegisterPropertyInteger('ANL_Einspeiseart',      0);    // 0 Teileinspeisung, 1 Volleinspeisung
-        $this->RegisterPropertyFloat('ANL_kWp_Manuell',         0.0);  // 0 = aus der PV-Prognose
+        $this->RegisterPropertyFloat('ANL_kWp_Manuell',         0.0);
+        $this->RegisterPropertyString('LicenseKey', '');               // Lizenzschluessel fuer gewerbliche Nutzung (NRG-Stack, einer fuer alle Module)  // 0 = aus der PV-Prognose
         $this->RegisterPropertyFloat('ANL_Verguetung_ct',       0.0);  // 0 = automatisch (Variable/Tabelle)
         $this->RegisterPropertyBoolean('ANL_Verguetung_Keine',  false); // ausdruecklich KEINE Verguetung (0 ct), z. B. Volleigenverbrauch
         $this->RegisterPropertyInteger('NETZLADUNG_Referenz',   0);    // 0 = Einspeiseverguetung, 1 = Ersatz-Bezugspreis (Arbitrage im Haus)
@@ -707,7 +709,8 @@ class EMS extends IPSModule
         $this->RegisterAttributeString('WriteFailText', '');
         $this->RegisterAttributeString('DataStaleText', '');        // veraltete Messwerte (Netz/PV), leer = alles frisch
         $this->RegisterAttributeString('PriceSourceNote', '');      // Herkunft des aktuellen Preises ('' = unbekannt)
-        $this->RegisterAttributeString('PriceEstimate', '');        // '' = echte Preise; sonst Klartext, welcher Tag geschaetzt ist (Vorentladen gesperrt)
+        $this->RegisterAttributeString('PriceEstimate', '');
+        $this->RegisterAttributeInteger('LicenseSince', 0);         // Gewerbegrenze: erster Ueberschreitungszeitpunkt (nie zurueckgesetzt)        // '' = echte Preise; sonst Klartext, welcher Tag geschaetzt ist (Vorentladen gesperrt)
         for ($i = 1; $i <= 2; $i++) {
             $this->RegisterAttributeInteger('WB' . $i . 'CurrentSentA', -1);    // zuletzt gesendete Stromstaerke (Ladearten), -1 = noch nichts
             $this->RegisterAttributeInteger('WB' . $i . 'CurrentSentAt', 0);
@@ -1456,6 +1459,23 @@ class EMS extends IPSModule
             unset($element);
         }
 
+        // Lizenz (Gewerbegrenze): Hinweis ganz oben, Schluesselfeld in "Dokumentation & Hilfe"
+        $lic = $this->licenseInfo();
+        foreach ($form['elements'] as &$element) {
+            if (($element['name'] ?? '') === 'PanelDoc') {
+                $element['items'][] = array('type' => 'ValidationTextBox', 'name' => 'LicenseKey', 'caption' => 'Licence key (commercial use only)');
+                if ($lic['state'] === 'licensed' && $lic['text'] !== '') {
+                    $element['items'][] = array('type' => 'Label', 'caption' => '✅ ' . $this->licenseText($lic));
+                }
+            }
+        }
+        unset($element);
+        if ($lic['state'] === 'trial' || $lic['state'] === 'paused') {
+            array_unshift($form['elements'], array('type' => 'Label', 'name' => 'LicenseNotice',
+                'caption' => ($lic['state'] === 'paused' ? '⛔ ' : '⚠️ ') . $this->licenseText($lic),
+                'color' => $lic['state'] === 'paused' ? 0xC62828 : 0xE65100));
+        }
+
         $form['elements'] = $this->hideHintsOfHiddenFields($form['elements']);
         return json_encode($form);
     }
@@ -1553,6 +1573,60 @@ class EMS extends IPSModule
     {
         $this->WriteAttributeBoolean('ForumHintDismissed', true);
         $this->UpdateFormField('ForumHint', 'visible', false);
+    }
+
+    /** NRG-Stack-Lizenz: Rueckgabe wie NRGLicense::evaluate(). Warnungen werden abgefangen (Formular-JSON bleibt sauber). */
+    private function licenseInfo(): array
+    {
+        $free = array('state' => 'free', 'daysLeft' => 0, 'licensee' => '', 'reason' => '', 'text' => '', 'licensed' => true);
+        set_error_handler(function () { return true; });
+        try {
+            $kwp = $this->getPlantKwp();
+            $ac = 0.0;
+            $pvfId = $this->getPvfInstance();
+            if ($pvfId > 0 && function_exists('PVF_GetGenerators')) {
+                $g = @PVF_GetGenerators($pvfId);
+                if (is_string($g)) { $g = json_decode($g, true); }
+                if (is_array($g)) { $ac = max(0.0, (float)($g['acLimitKw'] ?? 0.0)); }
+            }
+            if ($kwp <= NRGLicense::LIMIT_KWP && $ac <= NRGLicense::LIMIT_KW) {
+                return $free;
+            }
+            $own = $this->ReadAttributeInteger('LicenseSince');
+            $start = NRGLicense::trialStart($own);
+            if ($start <= 0) { $start = time(); }
+            if ($own === 0 || $start < $own) {
+                $this->WriteAttributeInteger('LicenseSince', $start);
+            }
+            $key = trim($this->ReadPropertyString('LicenseKey'));
+            if ($key === '') { $key = NRGLicense::findKey(); }
+            $lib = @IPS_GetLibrary('{90286A25-E6C9-4A66-BD4E-0CFB707C2C6C}');
+            return NRGLicense::evaluate($key, 'eu.dg.ems', (string)($lib['Version'] ?? '0.0.0'), (int)($lib['Date'] ?? 0), $kwp, $ac, time(), $start);
+        } catch (\Throwable $e) {
+            return $free;
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /** Uebersetzter Lizenztext (Platzhalter fuer Tage bzw. Lizenznehmer). */
+    private function licenseText(array $lic): string
+    {
+        switch ($lic['state']) {
+            case 'trial':
+                return sprintf($this->t('This system exceeds the private-use limit (PV over 30 kWp or inverter over 30 kW). Commercial use requires a licence. Trial: %d days left. Contact: %s'), $lic['daysLeft'], NRGLicense::CONTACT);
+            case 'paused':
+                return $this->t('The trial has ended. Forecasts and planning are paused until a licence key is entered. Devices are not switched off and no data is deleted. Contact: ') . NRGLicense::CONTACT;
+            case 'licensed':
+                return strpos($lic['text'], 'sodium') !== false ? $this->t($lic['text']) : sprintf($this->t('Licensed to %s.'), $lic['licensee']);
+        }
+        return '';
+    }
+
+    /** Vertrag Lizenz: Beginn der Probezeit (0 = Grenze nie ueberschritten), gelesen von NRGLicense::trialStart anderer Module. */
+    public function GetLicenseSince(): int
+    {
+        return $this->ReadAttributeInteger('LicenseSince');
     }
 
     private function getOwnBuild()
@@ -5740,6 +5814,16 @@ class EMS extends IPSModule
         $vehicleReserveKwh = $this->computeVehicleReserveKwh();
         $nowSlot   = (int)(((int)date('H') * 60 + (int)date('i')) / 15);
         $signature = $this->dayPlanSignature($prices, $tomorrowPrices, $vehicleReserveKwh, $nowSlot);
+
+        // Gewerbegrenze (Dietmar 29.11.2026): nach der Probezeit pausiert die Planung, der Wechselrichter bleibt in seiner Automatik.
+        $lic = $this->licenseInfo();
+        if (!$lic['licensed']) {
+            $this->WriteAttributeString('DayPlan', '[]');
+            $this->WriteAttributeString('DayPlanTomorrow', '[]');
+            $this->WriteAttributeString('DayPlanSignature', '');
+            $this->emsLog(EMS_LOG_BASIC, 'BuildDayPlan: Lizenz erforderlich, Planung pausiert (' . $lic['reason'] . ')');
+            return '⛔ ' . $this->t($lic['text']);
+        }
 
         if (!$force && $this->ReadAttributeString('DayPlanSignature') === $signature) {
             return $this->t('ℹ️ Day plan unchanged (same price data as in the last run) — no recalculation needed.');
