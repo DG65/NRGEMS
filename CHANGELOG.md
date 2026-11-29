@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.115.0 (2026-11-29)
+
+- **Lizenzprüfung Gewerbegrenze (Dietmar 29.11.2026).** Gewerblich ist eine Anlage mit PV über 30 kWp oder Wechselrichter über 30 kW (genau 30,0 gilt als privat). Darüber erscheint sofort ein Hinweis oben im Formular; nach 30 Tagen Probezeit pausiert die Planung (leerer Tagesplan, Wechselrichter in seiner Automatik), bis ein Lizenzschlüssel eingetragen ist. §14a, Grid Rewards und Batterie-Boost laufen weiter. Neues Feld „Lizenzschlüssel“ unter „Dokumentation & Hilfe“, ein Schlüssel für alle NRG-Stack-Module. Gemeinsamer Prüfbaustein `libs/NRGLicense.php` 1.2.0 (Ed25519 offline, optionale Bindung an die Symcon-Lizenz). Probezeit-Beginn über alle DG65-Instanzen (`EMS_GetLicenseSince`), damit eine Neuinstallation sie nicht zurücksetzt.
+
 ## 0.113.0 (2026-11-20)
 
 - **Netzsignal im Tagesplan (Dietmar 20.11.2026: „als Zusatzkriterium im Tagesplan, einstellbar mit einem Schieberegler“).** Neuer Schieberegler „Netzsignal berücksichtigen (StromGedacht)“ beim Akku-Optimierer, 0–100 % in 10er-Schritten, ab Werk 0 % (aus, Plan unverändert). Der Optimierer rechnet auf jede kWh **Netzbezug** einen Aufschlag je Viertelstunde: bei 100 % Rot +10 ct, Orange +5 ct, Gelb +2 ct, Grün 0, Supergrün −5 ct (linear mit der Stellung). Dadurch wandert Netzladen aus roten in grüne Zeiten, und bei Rot deckt eher der Akku das Haus. PV und Einspeisung sind nie betroffen – Lehre aus der 0.53.0 entfernten „Grünsten Ladezeit“, die nur nach dem Index entschied und die PV drosselte. Das Signal ist eine Empfehlung: ein deutlich günstigerer Preis gewinnt weiter. Quelle: StromGedacht (`SGW_GetForecast`/`GetState`) oder ein fremdes Netzsignal-Modul (gridsignal 1.x). Gelesen werden nur Ampel-Segmente (`source` 'stromgedacht'); die in derselben Vorschau gelieferten GSI- (0–100) und Energy-Charts-Werte (0–2) haben eine andere Skala und bleiben außen vor (live auf Paul geprüft).
