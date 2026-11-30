@@ -834,6 +834,7 @@ class EMS extends IPSModule
 
         // ── Selbstbilanz (0.96.0, Dietmar 07.11.2026: "du lernst nicht aus der Vergangenheit") ──
         $this->RegisterAttributeString('SelfBalance', '{}');
+        $this->RegisterAttributeString('FormLayoutResetOf', '');               // 0.115.1: "Auf Standard" ohne Listen-Schreibweg (md5 des ignorierten Stands)
         $this->RegisterAttributeString('FcLearn', '{}');                       // {"Y-m-d": {pvFc, loadFc, pvAct, loadAct}} Prognose gegen Ist je Tag                   // {"Y-m-d": {ist, auto, imp, exp}} je Tag, 60 Tage
         $this->RegisterVariableFloat('EMS_SelfBalance30', $this->t('EMS balance 30 days vs. inverter automatic mode (EUR, + = saved)'), '', 110);
     }
@@ -1564,10 +1565,10 @@ class EMS extends IPSModule
         $this->UpdateFormField('NewsPanel', 'visible', false);
     }
 
-    /** "↩️ Auf Standard zurücksetzen" im Bereich "🪟 Formular: Aufbau" (gilt nach "Übernehmen"). */
+    /** "↩️ Auf Standard zurücksetzen" im Bereich "🪟 Formular: Aufbau" (wirkt sofort über ein Attribut, Property bleibt). */
     public function ResetFormLayout(): string
     {
-        return $this->formLayoutReset(self::FORM_LAYOUT_PANELS, self::FORM_LAYOUT_TITLES);
+        return $this->formLayoutReset();
     }
 
     public function DismissForumHint()

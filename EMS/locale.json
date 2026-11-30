@@ -1196,7 +1196,8 @@
             "Licensed to %s.": "Lizenziert für %s.",
             "Licence key present but cannot be verified (PHP sodium missing).": "Lizenzschlüssel vorhanden, kann aber nicht geprüft werden (PHP-Erweiterung sodium fehlt).",
             "NEW: Licence check for commercial systems (PV over 30 kWp or inverter over 30 kW). Private systems are not affected. Above the limit a notice appears at the top of the form; after a 30-day trial the planning pauses until a licence key is entered, and the inverter runs in its own automatic mode. One key applies to all NRG-Stack modules (field \"Licence key\" under \"Documentation & help\").": "NEU: Lizenzprüfung für gewerbliche Anlagen (PV über 30 kWp oder Wechselrichter über 30 kW). Private Anlagen sind nicht betroffen. Über der Grenze erscheint oben im Formular ein Hinweis; nach 30 Tagen Probezeit pausiert die Planung, bis ein Lizenzschlüssel eingetragen ist, und der Wechselrichter läuft in seiner eigenen Automatik. Ein Schlüssel gilt für alle NRG-Stack-Module (Feld „Lizenzschlüssel“ unter „Dokumentation & Hilfe“).",
-            "The licence key belongs to a different Symcon licence.": "Der Lizenzschlüssel gehört zu einer anderen Symcon-Lizenz."
+            "The licence key belongs to a different Symcon licence.": "Der Lizenzschlüssel gehört zu einer anderen Symcon-Lizenz.",
+            "ℹ️ Reset to default. The form shows the default layout now.": "ℹ️ Auf Standard gesetzt. Das Formular zeigt jetzt den Standardaufbau."
         }
     }
 }

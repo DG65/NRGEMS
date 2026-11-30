@@ -78,7 +78,14 @@ trait EMSFormLayout
         if (count($bundles) === 0) {
             return $elements;
         }
-        $layout = $this->formLayoutRead(array_keys($bundles), (string) $this->ReadPropertyString('FormLayout'), $legacyPos);
+        $raw = (string) $this->ReadPropertyString('FormLayout');
+        // "Auf Standard": die Property bleibt unangetastet (gehoert dem Nutzer, Store-Review), ein Attribut merkt sich,
+        // welcher gespeicherte Stand ignoriert wird. Speichert der Nutzer etwas Neues, passt der Hash nicht mehr und gilt nichts mehr.
+        if ($this->ReadAttributeString('FormLayoutResetOf') === md5($raw)) {
+            $raw = '[]';
+            $legacyPos = [];
+        }
+        $layout = $this->formLayoutRead(array_keys($bundles), $raw, $legacyPos);
         $middle = [];
         foreach ($layout as $key => $l) {
             $panel = $bundles[$key]['panel'];
@@ -150,16 +157,15 @@ trait EMSFormLayout
         ];
     }
 
-    /** Setzt Aufklapp-Zustand und Reihenfolge im offenen Formular auf den Standard (gilt nach "Uebernehmen"). */
-    private function formLayoutReset(array $panels, array $titles): string
+    /**
+     * Setzt den Formularaufbau auf den Standard, ohne die Liste per UpdateFormField(values) zu schreiben
+     * (SUITE.md "Einrichtungsassistent" Regel 3: die Konsole speichert so gesetzte Listen nicht) und ohne IPS_SetProperty.
+     * Wirkt sofort beim Neuladen des Formulars; mit "Übernehmen" wird der Standard auch in der Property gespeichert.
+     */
+    private function formLayoutReset(): string
     {
-        $rows = [];
-        $i = 0;
-        foreach ($panels as $key) {
-            // Listenzelle: selbst uebersetzen (die Konsole uebersetzt nur Beschriftungen, keine Zellinhalte)
-            $rows[] = ['Key' => $key, 'Panel' => $this->t((string) ($titles[$key] ?? $key)), 'Opened' => false, 'Closed' => false, 'Hidden' => false, 'Pos' => ++$i];
-        }
-        $this->UpdateFormField('FormLayout', 'values', json_encode($rows, JSON_UNESCAPED_UNICODE));
-        return 'ℹ️ Auf Standard gesetzt. Zum Speichern unten „Übernehmen“ klicken.';
+        $this->WriteAttributeString('FormLayoutResetOf', md5((string) $this->ReadPropertyString('FormLayout')));
+        $this->ReloadForm();
+        return $this->t('ℹ️ Reset to default. The form shows the default layout now.');
     }
 }

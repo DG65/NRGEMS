@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.115.1 (2026-11-30)
+
+- **„↩️ Auf Standard“ unter „🪟 Formular: Aufbau“ wirkt wieder (Dietmar 30.11.2026: „Ja, bau den Knopf um“).** Der Knopf schrieb die Abschnittsliste per `UpdateFormField(values)` ins offene Formular; so gesetzte Listen speichert die Konsole nicht (am Gerät belegt in Prognose und Verschattung, SUITE.md „Einrichtungsassistent“ Regel 3). Jetzt merkt sich das EMS in einem Attribut, dass der gespeicherte Aufbau ignoriert wird, und lädt das Formular neu: Der Standardaufbau erscheint sofort. Die Einstellung selbst bleibt unangetastet (kein `IPS_SetProperty`, Store-Review); wer danach etwas ändert und übernimmt, speichert seinen neuen Aufbau wie gewohnt.
+
 ## 0.115.0 (2026-11-29)
 
 - **Lizenzprüfung Gewerbegrenze (Dietmar 29.11.2026).** Gewerblich ist eine Anlage mit PV über 30 kWp oder Wechselrichter über 30 kW (genau 30,0 gilt als privat). Darüber erscheint sofort ein Hinweis oben im Formular; nach 30 Tagen Probezeit pausiert die Planung (leerer Tagesplan, Wechselrichter in seiner Automatik), bis ein Lizenzschlüssel eingetragen ist. §14a, Grid Rewards und Batterie-Boost laufen weiter. Neues Feld „Lizenzschlüssel“ unter „Dokumentation & Hilfe“, ein Schlüssel für alle NRG-Stack-Module. Gemeinsamer Prüfbaustein `libs/NRGLicense.php` 1.2.0 (Ed25519 offline, optionale Bindung an die Symcon-Lizenz). Probezeit-Beginn über alle DG65-Instanzen (`EMS_GetLicenseSince`), damit eine Neuinstallation sie nicht zurücksetzt.
