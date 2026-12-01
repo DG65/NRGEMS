@@ -6998,9 +6998,15 @@ class EMS extends IPSModule
         $priceId = $this->GetIDForIdent('EMS_TibberPrice');
         if (!@AC_GetLoggingStatus($archive, $priceId)) { return array('error' => $this->t('The price (Tibber price) is not being logged.')); }
         $n = 96; $day1 = $day0 + 86400; $n = (int)round(($day1 - $day0) / 900); // Zeitumstellung: 92/100 Viertelstunden
-        $series = function (int $vid) use ($archive, $day0, $day1, $n) {
+        // 0.115.2: Messfehler (Live-Fund 24.11.2026: bat_total_pwr 8,4 MW fuer ein 5-min-Intervall) gelten als Luecke statt als Wert.
+        $lim = $this->getBatteryPowerLimitsKw($inv, (float)$this->ReadPropertyInteger('EMS_Max_Power_W'), $this->batteryCapacityKwh());
+        $plausW = max(30000.0, 2000.0 * max((float)$lim['chargeKw'], (float)($lim['dischargeKw'] ?? 0), (float)$this->ReadPropertyInteger('EMS_Max_Power_W') / 1000.0));
+        $spikes = 0;
+        // Akku: hart am Doppelten seiner Leistung; Netz/PV koennen auf grossen Anlagen legitim hoeher liegen, dort nur grobe Ausreisser (x10).
+        $series = function (int $vid, float $clip = 0.0) use ($archive, $day0, $day1, $n, &$spikes) {
             $sum = array_fill(0, $n, 0.0); $cnt = array_fill(0, $n, 0);
             foreach ((array)@AC_GetAggregatedValues($archive, $vid, 5, $day0, $day1 - 1, 0) as $x) {
+                if ($clip > 0 && (abs((float)$x['Avg']) > $clip || abs((float)($x['Max'] ?? 0)) > $clip || abs((float)($x['Min'] ?? 0)) > $clip)) { $spikes++; continue; }
                 $k = intdiv((int)$x['TimeStamp'] - $day0, 900);
                 if ($k >= 0 && $k < $n) { $sum[$k] += (float)$x['Avg']; $cnt[$k]++; }
             }
@@ -7008,13 +7014,13 @@ class EMS extends IPSModule
             for ($k = 0; $k < $n; $k++) { if ($cnt[$k] > 0) { $sum[$k] /= $cnt[$k]; } else { $miss++; } }
             return array($sum, $miss);
         };
-        list($grid, $m1) = $series($ids['grid']);
-        list($pv, $m2) = $series($ids['pv']);
-        list($bat, $m3) = $series($ids['bat']);
+        list($grid, $m1) = $series($ids['grid'], 10 * $plausW);
+        list($pv, $m2) = $series($ids['pv'], 10 * $plausW);
+        list($bat, $m3) = $series($ids['bat'], $plausW);
         $socSeries = array();
         if ((int)($inv['socID'] ?? 0) > 0 && @AC_GetLoggingStatus($archive, (int)$inv['socID'])) { list($socSeries) = $series((int)$inv['socID']); }
         foreach ((array)($inv['extraPvIDs'] ?? array()) as $xid) {
-            if ((int)$xid > 0 && @AC_GetLoggingStatus($archive, (int)$xid)) { list($xs) = $series((int)$xid); for ($k = 0; $k < $n; $k++) { $pv[$k] += $xs[$k]; } }
+            if ((int)$xid > 0 && @AC_GetLoggingStatus($archive, (int)$xid)) { list($xs) = $series((int)$xid, 10 * $plausW); for ($k = 0; $k < $n; $k++) { $pv[$k] += $xs[$k]; } }
         }
         if (max($m1, $m2, $m3) > 8) { return array('error' => $this->t('Too many gaps in the archive (more than 2 hours).')); }
         $log = array_reverse((array)@AC_GetLoggedValues($archive, $priceId, $day0 - 86400, $day1, 0));
@@ -7034,12 +7040,25 @@ class EMS extends IPSModule
             $first = (array)@AC_GetLoggedValues($archive, (int)$inv['socID'], $day0 - 3600, $day0, 1);
             if (!empty($first)) { $socStart = (float)$first[0]['Value']; }
         }
-        $lim = $this->getBatteryPowerLimitsKw($inv, (float)$this->ReadPropertyInteger('EMS_Max_Power_W'), $this->batteryCapacityKwh());
         $res = $this->selfBalanceCompute($pv, $bat, $grid, $price, $socStart, array(
             'eta' => $this->effAc(), 'etaPv' => $this->effPv(), 'capKwh' => $this->batteryCapacityKwh(), 'socMinPct' => (float)$this->ReadPropertyInteger('BAT_SOC_Min'),
             'feed' => $this->planFeedTariffEur(), 'chKwh' => (float)$lim['chargeKw'] / 4.0, 'disKwh' => (float)($lim['dischargeKw'] ?? $lim['chargeKw']) / 4.0), $socSeries);
         $reward = $this->gridRewardEarnedEur($archive, $day0, $day1);
         if ($reward !== null) { $res['reward'] = $reward; }
+        if ($spikes > 0) { $res['spikes'] = $spikes; }
+        // 0.115.2: Ladeenergie der Wallboxen; die Lastprognose (LFC) enthaelt kein Autoladen, das Lernen zieht sie deshalb ab.
+        $wb = 0.0;
+        if ($this->ReadPropertyBoolean('WB_Active')) {
+            for ($w = 1; $w <= min(2, max(1, $this->ReadPropertyInteger('WB_Count'))); $w++) {
+                $wid = (int)($this->getChargerEntry($w)['powerID'] ?? 0);
+                if ($wid <= 0 || !@AC_GetLoggingStatus($archive, $wid)) { continue; }
+                foreach ((array)@AC_GetAggregatedValues($archive, $wid, 5, $day0, $day1 - 1, 0) as $x) {
+                    $v = (float)$x['Avg'];
+                    if ($v > 0 && $v < $plausW) { $wb += $v * (float)($x['Duration'] ?? 300) / 3600000.0; }
+                }
+            }
+        }
+        $res['wbKwh'] = round($wb, 1);
         return $res;
     }
 
@@ -7079,7 +7098,7 @@ class EMS extends IPSModule
             if (isset($hist[$key])) { continue; }
             $prev = $hist[date('Y-m-d', strtotime("today -" . ($d + 1) . " days"))] ?? null;
             $hist[$key] = $this->selfBalanceDay($day0, isset($prev['endSocAuto']) ? (float)$prev['endSocAuto'] : null);
-            if (isset($hist[$key]['pv'])) { $this->forecastLearnActual($key, (float)$hist[$key]['pv'], (float)$hist[$key]['load']); }
+            if (isset($hist[$key]['pv'])) { $this->forecastLearnActual($key, (float)$hist[$key]['pv'], max(0.0, (float)$hist[$key]['load'] - (float)($hist[$key]['wbKwh'] ?? 0))); }
             $done++;
         }
         if ($done === 0) { return; }
@@ -7160,12 +7179,15 @@ class EMS extends IPSModule
     {
         $d = json_decode($this->ReadAttributeString('FcLearn'), true) ?: array();
         krsort($d);
-        $pvF = 0.0; $pvA = 0.0; $ldF = 0.0; $ldA = 0.0; $n = 0;
+        $pvF = 0.0; $pvA = 0.0; $ldF = 0.0; $ldA = 0.0; $n = 0; $ratios = array();
         foreach ($d as $r) {
             if (!isset($r['pvAct'], $r['pvFc'], $r['loadAct'], $r['loadFc'])) { continue; }
             $pvF += $r['pvFc']; $pvA += $r['pvAct']; $ldF += $r['loadFc']; $ldA += $r['loadAct'];
+            if ($r['loadFc'] > 0.1) { $ratios[] = $r['loadAct'] / $r['loadFc']; }
             if (++$n >= 7) { break; }
         }
+        // 0.115.2: Median der Tagesverhaeltnisse statt Summe, damit ein einzelner Fehltag den Faktor nicht hebt (24.11.2026: 1,58 statt ~1,3)
+        if (!empty($ratios)) { sort($ratios); $m = count($ratios); $ldA = ($m % 2 ? $ratios[intdiv($m, 2)] : ($ratios[$m / 2 - 1] + $ratios[$m / 2]) / 2.0); $ldF = 1.0; }
         // 0.99.3: Der PV-Faktor wirkt erst ab 7 gelernten Tagen (vorher 1,0: die p10-Prognose ist schon vorsichtig). Ein zu
         // kleiner PV-Faktor laesst im Nachtfenster zu wenig Platz fuer die Folgetags-PV (Netzladen verdraengte PV, 22./27.-29.10.).
         if ($n < 3 || $ldF <= 0) { return array('pv' => 1.0, 'load' => 1.15, 'days' => $n, 'learned' => false); }

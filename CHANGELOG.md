@@ -2,6 +2,14 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.115.2 (2026-12-01)
+
+- **Selbstbilanz und Lastfaktor robust gegen Messfehler (Dietmar 01.12.2026: „Ja, bau 0.115.2“).** Live-Fund: Am 24.11.2026 stand im Archiv für die Akkuleistung ein einzelner Wert von 8,4 MW. Die Selbstbilanz rechnete daraus 80 kWh Entladung und +20,88 € Ersparnis an einem Tag, der gelernte Lastfaktor stieg auf 1,58. Jetzt gilt:
+  - Akkuleistungen über dem Doppelten der Akku- bzw. Wechselrichterleistung (mindestens 30 kW) zählen als Lücke, nicht als Messwert; bei Netz und PV nur grobe Ausreißer über dem Zehnfachen (große Hausanschlüsse dürfen mehr).
+  - Die Ladeenergie der Wallboxen wird vor dem Lernen vom Ist-Verbrauch abgezogen. Die Lastprognose enthält bewusst kein Autoladen, Prognose und Ist haben jetzt dieselbe Abgrenzung.
+  - Der Lastfaktor ist der Median der Tagesverhältnisse der letzten 7 Tage statt der Summe; ein einzelner Fehltag hebt ihn nicht mehr.
+  Nach dem Update einmal „🔄 Die letzten 30 Tage neu rechnen“ klicken.
+
 ## 0.115.1 (2026-11-30)
 
 - **„↩️ Auf Standard“ unter „🪟 Formular: Aufbau“ wirkt wieder (Dietmar 30.11.2026: „Ja, bau den Knopf um“).** Der Knopf schrieb die Abschnittsliste per `UpdateFormField(values)` ins offene Formular; so gesetzte Listen speichert die Konsole nicht (am Gerät belegt in Prognose und Verschattung, SUITE.md „Einrichtungsassistent“ Regel 3). Jetzt merkt sich das EMS in einem Attribut, dass der gespeicherte Aufbau ignoriert wird, und lädt das Formular neu: Der Standardaufbau erscheint sofort. Die Einstellung selbst bleibt unangetastet (kein `IPS_SetProperty`, Store-Review); wer danach etwas ändert und übernimmt, speichert seinen neuen Aufbau wie gewohnt.
