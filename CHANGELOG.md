@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.115.3 (2026-12-02)
+
+- **Feedback-Hinweis verlinkt den Forum-Thread.** Statt „Thread folgt“ steht unten im Formular jetzt das einheitliche Panel „💬 Feedback im Symcon-Forum“ mit Knopf „Zum Forums-Thread“ (community.symcon.de/t/144915) und „Verstanden – nicht mehr anzeigen“. Wer den alten Hinweis schon weggeklickt hat, sieht auch den neuen nicht.
+
 ## 0.115.2 (2026-12-01)
 
 - **Selbstbilanz und Lastfaktor robust gegen Messfehler (Dietmar 01.12.2026: „Ja, bau 0.115.2“).** Live-Fund: Am 24.11.2026 stand im Archiv für die Akkuleistung ein einzelner Wert von 8,4 MW. Die Selbstbilanz rechnete daraus 80 kWh Entladung und +20,88 € Ersparnis an einem Tag, der gelernte Lastfaktor stieg auf 1,58. Jetzt gilt:
