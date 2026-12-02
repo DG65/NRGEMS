@@ -1414,18 +1414,14 @@ class EMS extends IPSModule
         // 4. Symcon-Forum-Hinweis — nach den Haupteinstellungen, einmalig dismissible
         if (!$this->ReadAttributeBoolean('ForumHintDismissed')) {
             $form['elements'][] = array(
-                'type'  => 'RowLayout',
-                'name'  => 'ForumHint',
-                'items' => array(
-                    array(
-                        'type'    => 'Label',
-                        'caption' => '✏️ EMS is in beta — feedback in the Symcon forum is welcome: (thread follows once published)'
-                    ),
-                    array(
-                        'type'    => 'Button',
-                        'caption' => 'Do not show again',
-                        'onClick' => 'EMS_DismissForumHint($id);'
-                    ),
+                'type'     => 'ExpansionPanel',
+                'name'     => 'ForumHint',
+                'expanded' => true,
+                'caption'  => '💬  Feedback in the Symcon forum',
+                'items'    => array(
+                    array('type' => 'Label', 'caption' => 'EMS is in beta — feedback, bugs and wishes are explicitly welcome in the forum thread.'),
+                    array('type' => 'Button', 'caption' => 'To the forum thread', 'onClick' => "echo 'https://community.symcon.de/t/144915';", 'link' => true),
+                    array('type' => 'Button', 'caption' => "Got it – don't show again", 'onClick' => 'EMS_DismissForumHint($id);'),
                 )
             );
         }
