@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.116.1 (2026-12-06)
+
+- **Akku-Wächter nutzt Tibbers Zustandsmeldung (TibberGridReward 2.14, Flex-Vertrag 1.2).** Zur Prüfzeit meldet sich der Wächter jetzt auch, wenn Tibber den Akku als „nicht verfügbar“ oder „unbekannt“ führt (mit Tibbers Grund) oder die letzte echte Meldung von Tibber älter als 6 Stunden ist, selbst wenn der Ladestand stimmt. Betreff dann „Tibber-Akkusteuerung prüfen“, bei zu niedrigem Ladestand weiter „Akku nicht geladen“. Mit älterem TibberGridReward gilt wie bisher nur der Ladestand.
+
 ## 0.116.0 (2026-12-06)
 
 - **Tibber-Smart-Modus für den Akku wird erkannt (Live-Fund 05.12.2026).** Ist der Akku bei Tibber im Smart-Modus, steuert Tibber ihn dauerhaft, auch ohne Grid-Rewards-Ereignis. Eine Änderung am Wechselrichter setzt Tibber nach etwa 4 Sekunden zurück. Die Liste der aktiven Steuerungen bleibt dabei leer. Das EMS wertet deshalb zusätzlich den Flex-Eintrag der Batterie aus (`isSmartModeEnabled`). Ist er an, gibt das EMS den Wechselrichter frei und beobachtet nur, auch wenn es eingeschaltet ist. Ohne diese Erkennung hätte ein eingeschaltetes EMS gegen Tibber angeschrieben.

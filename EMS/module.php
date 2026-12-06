@@ -3773,15 +3773,21 @@ class EMS extends IPSModule
     /** Hat Tibber fuer eine Batterie den Smart-Modus an (TIBBERGR_GetFlexDevices, Vertrag flex 1.1)? */
     private function tibberBatterySmartMode(): bool
     {
-        if (!function_exists('TIBBERGR_GetFlexDevices')) { return false; }
+        return $this->tibberSmartBatteryEntry() !== null;
+    }
+
+    /** Flex-Eintrag der Batterie mit Smart-Modus an (flex 1.2: state, stateReason, updatedAt optional) oder null. */
+    private function tibberSmartBatteryEntry(): ?array
+    {
+        if (!function_exists('TIBBERGR_GetFlexDevices')) { return null; }
         $tibberId = $this->getTibberGridRewardInstance();
-        if ($tibberId <= 0) { return false; }
+        if ($tibberId <= 0) { return null; }
         $devices = @TIBBERGR_GetFlexDevices($tibberId);
-        if (!is_array($devices)) { return false; }
+        if (!is_array($devices)) { return null; }
         foreach ($devices as $d) {
-            if (is_array($d) && (($d['type'] ?? '') === 'battery') && (($d['isSmartModeEnabled'] ?? null) === true)) { return true; }
+            if (is_array($d) && (($d['type'] ?? '') === 'battery') && (($d['isSmartModeEnabled'] ?? null) === true)) { return $d; }
         }
-        return false;
+        return null;
     }
 
     /**
@@ -3799,19 +3805,36 @@ class EMS extends IPSModule
         $day = date('Y-m-d', $now);
         if ($this->ReadAttributeString('TibberGuardLastDay') === $day) { return; }
         if (((int)date('G', $now)) * 60 + (int)date('i', $now) < $min) { return; }
-        if (!$this->tibberBatterySmartMode()) { return; }
+        $entry = $this->tibberSmartBatteryEntry();
+        if ($entry === null) { return; }
         $this->WriteAttributeString('TibberGuardLastDay', $day);
         $s = $this->readState();
         if (empty($s['bat_active'])) { return; }
         $soc = (float)$s['bat_soc'];
         $target = (float)$this->ReadPropertyInteger('TIBBER_GUARD_SOC');
-        if ($soc + 0.5 >= $target) {
-            $this->emsLog(EMS_LOG_BASIC, sprintf($this->t('Tibber battery guard: SOC %.0f %% at %s reached the target of %.0f %%'), $soc, date('H:i', $now), $target));
+        // 0.116.1 (flex 1.2): Zustand bei Tibber und Alter der letzten echten Meldung mitpruefen. Fehlen die Felder
+        // (TibberGridReward < 2.14), gilt wie bisher nur der Ladestand.
+        $issues = [];
+        if ($soc + 0.5 < $target) {
+            $issues[] = sprintf($this->t('at %s the SOC is only %.0f %% (target %.0f %%)'), date('H:i', $now), $soc, $target);
+        }
+        $state = isset($entry['state']) ? (string)$entry['state'] : '';
+        $reason = trim((string)($entry['stateReason'] ?? ''));
+        if ($state === 'unavailable' || $state === 'unknown') {
+            $issues[] = sprintf($this->t('Tibber reports the battery as %s'), $this->t($state === 'unavailable' ? 'unavailable' : 'unknown'))
+                . (($reason !== '' && $reason !== $state) ? ' (' . $reason . ')' : '');
+        }
+        if (isset($entry['updatedAt']) && (int)$entry['updatedAt'] > 0 && $now - (int)$entry['updatedAt'] > 6 * 3600) {
+            $issues[] = sprintf($this->t('the last status from Tibber is from %s'), date('d.m. H:i', (int)$entry['updatedAt']));
+        }
+        if (empty($issues)) {
+            $this->emsLog(EMS_LOG_BASIC, sprintf($this->t('Tibber battery guard: SOC %.0f %% at %s reached the target of %.0f %%'), $soc, date('H:i', $now), $target)
+                . ($state !== '' ? ', Tibber: ' . $state : ''));
             return;
         }
-        $text = sprintf($this->t('Tibber controls the battery, but at %s the SOC is only %.0f %% (target %.0f %%). If you want to charge yourself, switch off smart mode for the battery in the Tibber app.'), date('H:i', $now), $soc, $target);
+        $text = sprintf($this->t('Tibber controls the battery, but %s. If you want to charge yourself, switch off smart mode for the battery in the Tibber app.'), implode('; ', $issues));
         $this->emsLog(EMS_LOG_BASIC, '🔋 ' . $text);
-        $this->notifyUser($this->t('Battery not charged'), $text);
+        $this->notifyUser($this->t($soc + 0.5 < $target ? 'Battery not charged' : 'Check Tibber battery control'), $text);
     }
 
     private function detectGridRewardsActive(): bool
