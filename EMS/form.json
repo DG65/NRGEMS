@@ -360,6 +360,11 @@
                     "maximum": 30,
                     "suffix": " %"
                 },
+                { "type": "Label", "caption": "── Tibber controls the battery ──" },
+                { "type": "Label", "caption": "If the battery is in Tibber smart mode, Tibber controls it alone and EMS only observes. The guard checks once a day whether the battery has reached the target and sends a push message otherwise. It never intervenes." },
+                { "type": "CheckBox", "name": "TIBBER_GUARD_Active", "caption": "Check the SOC while Tibber controls the battery" },
+                { "type": "ValidationTextBox", "name": "TIBBER_GUARD_Time", "caption": "Check time (HH:MM)" },
+                { "type": "NumberSpinner", "name": "TIBBER_GUARD_SOC", "caption": "SOC target at check time (%)", "minimum": 10, "maximum": 100, "suffix": " %" },
                 { "type": "Label", "caption": "── Manual assignment (only without InverterHub) ──" },
                 {
                     "type": "Label",

@@ -410,6 +410,10 @@ class EMS extends IPSModule
         $this->RegisterPropertyBoolean('PLAN_NightGrid_NeedBased', true); // 0.93.0: Nachtfenster nur fuer den Bedarf bis zur naechsten Nacht
         $this->RegisterPropertyInteger('BAT_SOC_Safety_Margin_Pct',10);
         $this->RegisterPropertyInteger('BAT_SOC_Reserve_Backup',   10);
+        // 0.116.0 (Dietmar 06.12.2026): Wächter, wenn Tibber den Akku steuert (Smart-Modus). Nur Meldung, kein Eingriff.
+        $this->RegisterPropertyBoolean('TIBBER_GUARD_Active',      true);
+        $this->RegisterPropertyString('TIBBER_GUARD_Time',         '05:30');
+        $this->RegisterPropertyInteger('TIBBER_GUARD_SOC',         90);
         // Umkreis, innerhalb dessen eine Rueckfahrt "heute noch" als
         // plausibel gilt (Dietmars Vorgabe 25.08.2026, ausgeloest durch den
         // Schneeflocke/Philippsburg-Fund): eine bewusste Geschaeftsregel
@@ -763,6 +767,7 @@ class EMS extends IPSModule
         $this->RegisterAttributeString('WriteStallState', '{}');
         $this->RegisterAttributeString('LastDecisionSteps', '[]');
         $this->RegisterAttributeInteger('LastCycleTs', 0);
+        $this->RegisterAttributeString('TibberGuardLastDay', '');
         $this->RegisterAttributeInteger('ChargeNoEffectHoldUntil', 0);
         $this->RegisterAttributeString('DryRunLast', '');
         $this->RegisterAttributeInteger('LastGoodweWriteAt', 0);
@@ -1728,6 +1733,12 @@ class EMS extends IPSModule
             $this->handleGoodweDeadman();
         } catch (Throwable $e) {
             $this->emsLog(EMS_LOG_BASIC, 'Totmann-Erkennung-Fehler (Ausführung läuft unbeeinflusst weiter): ' . $e->getMessage());
+        }
+
+        try {
+            $this->tibberBatteryGuardTick();
+        } catch (Throwable $e) {
+            $this->emsLog(EMS_LOG_BASIC, 'Tibber-Akku-Wächter übersprungen: ' . $e->getMessage());
         }
 
         // Einstandspreis der Batterie: reine Buchhaltung, laeuft auch bei EMS aus
@@ -3748,11 +3759,59 @@ class EMS extends IPSModule
         $tibberId = $this->getTibberGridRewardInstance();
         if ($tibberId <= 0) { return false; }
         $controls = @TIBBERGR_GetActiveControls($tibberId);
-        if (!is_array($controls)) { return false; }
-        foreach ($controls as $c) {
-            if (is_array($c) && (($c['type'] ?? '') === 'battery')) { return true; }
+        if (is_array($controls)) {
+            foreach ($controls as $c) {
+                if (is_array($c) && (($c['type'] ?? '') === 'battery')) { return true; }
+            }
+        }
+        // 0.116.0, Live-Fund 05.12.2026: Mit eingeschaltetem Smart-Modus steuert Tibber den Akku DAUERHAFT (Modus 3/8/11,
+        // setzt jede fremde Aenderung nach ~4 s zurueck), GetActiveControls bleibt dabei leer. Massgeblich ist deshalb auch
+        // der Flex-Eintrag type 'battery' mit isSmartModeEnabled === true.
+        return $this->tibberBatterySmartMode();
+    }
+
+    /** Hat Tibber fuer eine Batterie den Smart-Modus an (TIBBERGR_GetFlexDevices, Vertrag flex 1.1)? */
+    private function tibberBatterySmartMode(): bool
+    {
+        if (!function_exists('TIBBERGR_GetFlexDevices')) { return false; }
+        $tibberId = $this->getTibberGridRewardInstance();
+        if ($tibberId <= 0) { return false; }
+        $devices = @TIBBERGR_GetFlexDevices($tibberId);
+        if (!is_array($devices)) { return false; }
+        foreach ($devices as $d) {
+            if (is_array($d) && (($d['type'] ?? '') === 'battery') && (($d['isSmartModeEnabled'] ?? null) === true)) { return true; }
         }
         return false;
+    }
+
+    /**
+     * Waechter (0.116.0, Dietmar 06.12.2026): Steuert Tibber den Akku, prueft das EMS einmal am Tag zur eingestellten
+     * Uhrzeit, ob der Ladestand das Ziel erreicht hat, und meldet sich sonst per Push. Greift nicht ein: Tibber setzt
+     * jede Aenderung am Wechselrichter nach Sekunden zurueck, den Smart-Modus kann nur der Nutzer in der Tibber-App
+     * ausschalten. Laeuft auch bei EMS aus.
+     */
+    private function tibberBatteryGuardTick(?int $now = null): void
+    {
+        if (!$this->ReadPropertyBoolean('TIBBER_GUARD_Active')) { return; }
+        $now = $now ?? time();
+        $min = $this->clockMinutes($this->ReadPropertyString('TIBBER_GUARD_Time'));
+        if ($min === null) { return; }
+        $day = date('Y-m-d', $now);
+        if ($this->ReadAttributeString('TibberGuardLastDay') === $day) { return; }
+        if (((int)date('G', $now)) * 60 + (int)date('i', $now) < $min) { return; }
+        if (!$this->tibberBatterySmartMode()) { return; }
+        $this->WriteAttributeString('TibberGuardLastDay', $day);
+        $s = $this->readState();
+        if (empty($s['bat_active'])) { return; }
+        $soc = (float)$s['bat_soc'];
+        $target = (float)$this->ReadPropertyInteger('TIBBER_GUARD_SOC');
+        if ($soc + 0.5 >= $target) {
+            $this->emsLog(EMS_LOG_BASIC, sprintf($this->t('Tibber battery guard: SOC %.0f %% at %s reached the target of %.0f %%'), $soc, date('H:i', $now), $target));
+            return;
+        }
+        $text = sprintf($this->t('Tibber controls the battery, but at %s the SOC is only %.0f %% (target %.0f %%). If you want to charge yourself, switch off smart mode for the battery in the Tibber app.'), date('H:i', $now), $soc, $target);
+        $this->emsLog(EMS_LOG_BASIC, '🔋 ' . $text);
+        $this->notifyUser($this->t('Battery not charged'), $text);
     }
 
     private function detectGridRewardsActive(): bool
@@ -8189,7 +8248,7 @@ class EMS extends IPSModule
             $d['gw_power_w'] = 0;
             $d['gw_enable']  = false;
             $d['no_write']   = true;
-            $d['reason']     = $this->t('Tibber controls the battery (Grid Rewards): EMS releases the inverter and only observes');
+            $d['reason']     = $this->t('Tibber controls the battery (Grid Rewards or smart mode): EMS releases the inverter and only observes');
             $d['source']     = 'tibber';
             return $d;
         }

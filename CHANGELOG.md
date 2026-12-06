@@ -2,6 +2,11 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.116.0 (2026-12-06)
+
+- **Tibber-Smart-Modus für den Akku wird erkannt (Live-Fund 05.12.2026).** Ist der Akku bei Tibber im Smart-Modus, steuert Tibber ihn dauerhaft, auch ohne Grid-Rewards-Ereignis. Eine Änderung am Wechselrichter setzt Tibber nach etwa 4 Sekunden zurück. Die Liste der aktiven Steuerungen bleibt dabei leer. Das EMS wertet deshalb zusätzlich den Flex-Eintrag der Batterie aus (`isSmartModeEnabled`). Ist er an, gibt das EMS den Wechselrichter frei und beobachtet nur, auch wenn es eingeschaltet ist. Ohne diese Erkennung hätte ein eingeschaltetes EMS gegen Tibber angeschrieben.
+- **Neu: Wächter, solange Tibber den Akku steuert (Dietmar 06.12.2026).** Einmal am Tag zur Prüfzeit (ab Werk 05:30) vergleicht das EMS den Ladestand mit dem Ziel (ab Werk 90 %). Liegt er darunter, kommt eine Push-Nachricht mit dem Hinweis, den Smart-Modus in der Tibber-App auszuschalten. Der Wächter greift nie selbst ein, weil sich der Smart-Modus nicht über die Tibber-Schnittstelle schalten lässt. Er läuft auch bei ausgeschaltetem EMS. Einstellbar unter „Batteriespeicher“.
+
 ## 0.115.3 (2026-12-02)
 
 - **Feedback-Hinweis verlinkt den Forum-Thread.** Statt „Thread folgt“ steht unten im Formular jetzt das einheitliche Panel „💬 Feedback im Symcon-Forum“ mit Knopf „Zum Forums-Thread“ (community.symcon.de/t/144915) und „Verstanden – nicht mehr anzeigen“. Wer den alten Hinweis schon weggeklickt hat, sieht auch den neuen nicht.
