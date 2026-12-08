@@ -1621,7 +1621,14 @@ class EMS extends IPSModule
             case 'paused':
                 return $this->t('The trial has ended. Forecasts and planning are paused until a licence key is entered. Devices are not switched off and no data is deleted. Contact: ') . NRGLicense::CONTACT;
             case 'licensed':
-                return strpos($lic['text'], 'sodium') !== false ? $this->t($lic['text']) : sprintf($this->t('Licensed to %s.'), $lic['licensee']);
+                if (strpos($lic['text'], 'sodium') !== false) {
+                    return $this->t($lic['text']);
+                }
+                // Testschluessel (NRGLicense 1.3.0): mit Ablaufdatum anzeigen. ?? '', falls eine aeltere Kopie zuerst geladen wurde.
+                if (($lic['expires'] ?? '') !== '') {
+                    return sprintf($this->t('Test licence for %s until %s.'), $lic['licensee'], date('d.m.Y', strtotime($lic['expires'])));
+                }
+                return sprintf($this->t('Licensed to %s.'), $lic['licensee']);
         }
         return '';
     }

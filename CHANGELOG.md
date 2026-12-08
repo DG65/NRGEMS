@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.116.3 (2026-12-08)
+
+- **Testlizenz mit Ablaufdatum (Lizenzbaustein 1.3.0).** Für gewerbliche Anlagen kann es jetzt einen befristeten Testschlüssel geben, unabhängig davon, wie viele Tage der Probezeit schon gelaufen sind. Bis zum Ablaufdatum plant das EMS normal, im Formular steht „Testlizenz für … bis …“. Danach gilt wieder die normale Probezeit-Regel. Private Anlagen sind nicht betroffen.
+
 ## 0.116.2 (2026-12-08)
 
 - **Kein Nachladen mehr bei praktisch vollem Akku (Live-Fund 08.12.2026).** Der Wechselrichter meldet den Ladestand in ganzen Prozent und bleibt gegen Ende lange auf 99 %. Die alte Grenze von 99,5 % griff deshalb nie. Der Tagesplan plante jede Viertelstunde 1 % nach, und das EMS lud eine Stunde lang mit 1,6 kW aus dem Netz, nach dem eigentlichen Fenster und zu höheren Preisen. Automatisch geplantes Netzladen endet jetzt ab 99 % oder wenn weniger als 1 kWh bis voll fehlt. Von Hand eingetragenes Netzladen im Tagesplan bleibt wie bisher.
