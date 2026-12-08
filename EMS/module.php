@@ -6685,8 +6685,16 @@ class EMS extends IPSModule
         if (in_array($op, array(EMS_OP_DISCHARGE, EMS_OP_EXPORT, EMS_OP_HOLD), true) && $s['bat_soc'] <= ($socMin + $socReserve)) {
             return null; // Plan wollte entladen/exportieren, SOC ist aber schon an der Reserve
         }
-        if ($op === EMS_OP_NET_CHARGE && $s['bat_soc'] >= 99.5) {
-            return null; // schon voll -- Plan-Annahme ueberholt
+        // 0.116.2 (Live 08.12.2026): der WR meldet den SOC in ganzen Prozent und bleibt gegen Ende lange auf 99 --
+        // die alte Grenze 99,5 griff nie, der neu gerechnete Plan lud jede Viertelstunde 1 % (1,6 kW) eine Stunde lang nach.
+        // Automatisch geplantes Netzladen endet daher ab 99 % oder wenn weniger als 1 kWh fehlt; manuelle Eintraege bleiben.
+        if ($op === EMS_OP_NET_CHARGE && empty($slot['man'])) {
+            $missingKwh = (100.0 - (float)$s['bat_soc']) / 100.0 * $this->batteryCapacityKwh();
+            if ($s['bat_soc'] >= 99.0 || ($missingKwh > 0.0 && $missingKwh < 1.0)) {
+                return null; // praktisch voll -- Plan-Annahme ueberholt
+            }
+        } elseif ($op === EMS_OP_NET_CHARGE && $s['bat_soc'] >= 99.5) {
+            return null;
         }
         // Bedarfsabsicherung: liegt der reale SOC schon ueber dem vorsichtig geplanten Wert nach diesem Slot, wird nicht gekauft
         if (!empty($slot['ab']) && $s['bat_soc'] >= (float)($slot['abT'] ?? 100.0) + 1.0) {

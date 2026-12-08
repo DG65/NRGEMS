@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.116.2 (2026-12-08)
+
+- **Kein Nachladen mehr bei praktisch vollem Akku (Live-Fund 08.12.2026).** Der Wechselrichter meldet den Ladestand in ganzen Prozent und bleibt gegen Ende lange auf 99 %. Die alte Grenze von 99,5 % griff deshalb nie. Der Tagesplan plante jede Viertelstunde 1 % nach, und das EMS lud eine Stunde lang mit 1,6 kW aus dem Netz, nach dem eigentlichen Fenster und zu höheren Preisen. Automatisch geplantes Netzladen endet jetzt ab 99 % oder wenn weniger als 1 kWh bis voll fehlt. Von Hand eingetragenes Netzladen im Tagesplan bleibt wie bisher.
+
 ## 0.116.1 (2026-12-06)
 
 - **Akku-Wächter nutzt Tibbers Zustandsmeldung (TibberGridReward 2.14, Flex-Vertrag 1.2).** Zur Prüfzeit meldet sich der Wächter jetzt auch, wenn Tibber den Akku als „nicht verfügbar“ oder „unbekannt“ führt (mit Tibbers Grund) oder die letzte echte Meldung von Tibber älter als 6 Stunden ist, selbst wenn der Ladestand stimmt. Betreff dann „Tibber-Akkusteuerung prüfen“, bei zu niedrigem Ladestand weiter „Akku nicht geladen“. Mit älterem TibberGridReward gilt wie bisher nur der Ladestand.
