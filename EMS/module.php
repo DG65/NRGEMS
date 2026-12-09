@@ -822,7 +822,7 @@ class EMS extends IPSModule
         $this->RegisterAttributeString('PartnerCache', '{}');
         $this->RegisterAttributeString('UnresponsiveInstances', '{}');
         $this->RegisterVariableString('EMS_Partners', $this->t('NRG-Stack partner modules'), '', 5);
-        $this->RegisterVariableBoolean('EMS_WriteWarn', $this->t('⚠️ Write access failed (inverter/wallbox)'), '', 6);
+        $this->RegisterVariableBoolean('EMS_WriteWarn', $this->t('Write error at inverter/wallbox (off = everything OK)'), '', 6);
         $this->RegisterVariableString('EMS_Situation', $this->t('Control authority (situation A/B)'), '', 6);
         $this->RegisterVariableString('EMS_FederationHealth', $this->t('Federation health'), '', 7);
 

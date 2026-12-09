@@ -2,6 +2,11 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.116.4 (2026-12-09)
+
+- Akkukapazität lässt sich jetzt mit einer Nachkommastelle eintragen (z. B. 10,2 kWh). Bisher nahm das Feld nur ganze Zahlen, die Warnung „Kapazität noch auf Standardwert 10 kWh“ ließ sich so bei 10,x kWh nicht abstellen.
+- Die Statusvariable „Schreibzugriff fehlgeschlagen“ heißt bei neuen Instanzen „Schreibfehler an Wechselrichter/Wallbox (Aus = alles in Ordnung)“, damit „Aus“ nicht als Fehler gelesen wird. Bestehende Instanzen behalten ihren Namen; er lässt sich in der Objektbaum-Ansicht selbst ändern.
+
 ## 0.116.3 (2026-12-08)
 
 - **Testlizenz mit Ablaufdatum (Lizenzbaustein 1.3.0).** Für gewerbliche Anlagen kann es jetzt einen befristeten Testschlüssel geben, unabhängig davon, wie viele Tage der Probezeit schon gelaufen sind. Bis zum Ablaufdatum plant das EMS normal, im Formular steht „Testlizenz für … bis …“. Danach gilt wieder die normale Probezeit-Regel. Private Anlagen sind nicht betroffen.

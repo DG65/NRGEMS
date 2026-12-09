@@ -249,6 +249,7 @@
                     "type": "NumberSpinner",
                     "name": "BAT_Capacity_kWh",
                     "caption": "Total battery storage capacity (kWh)",
+                    "digits": 1,
                     "minimum": 1,
                     "maximum": 500,
                     "suffix": " kWh"

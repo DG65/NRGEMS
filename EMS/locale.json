@@ -442,7 +442,7 @@
             "Battery: cost of stored energy (ct/kWh)": "Batterie: Einstandspreis (ct/kWh)",
             "Battery: cost of stored energy incl. forgone feed-in tariff (ct/kWh)": "Batterie: Einstandspreis inkl. entgangener Vergütung (ct/kWh)",
             "NRG-Stack partner modules": "NRG-Stack Partnermodule",
-            "⚠️ Write access failed (inverter/wallbox)": "⚠️ Schreibzugriff fehlgeschlagen (Wechselrichter/Wallbox)",
+            "Write error at inverter/wallbox (off = everything OK)": "Schreibfehler an Wechselrichter/Wallbox (Aus = alles in Ordnung)",
             "Control authority (situation A/B)": "Steuerhoheit (Situation A/B)",
             "Federation health": "Verbund-Gesundheit",
             "EMS balance 30 days vs. inverter automatic mode (EUR, + = saved)": "EMS-Bilanz 30 Tage gegenüber WR-Automatik (EUR, + = gespart)",
