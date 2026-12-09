@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.116.5 (2026-12-09)
+
+- Lizenzbaustein NRGLicense 1.4.0 (verbundweit gleiche Fassung). Für das EMS ändert sich nichts: Die Grenze bleibt 30 kWp / 30 kW Wechselrichterleistung; neu ist nur die Anzahl-Prüfung, die FrigateHub nutzt.
+
 ## 0.116.4 (2026-12-09)
 
 - Akkukapazität lässt sich jetzt mit einer Nachkommastelle eintragen (z. B. 10,2 kWh). Bisher nahm das Feld nur ganze Zahlen, die Warnung „Kapazität noch auf Standardwert 10 kWh“ ließ sich so bei 10,x kWh nicht abstellen.

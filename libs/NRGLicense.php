@@ -6,6 +6,7 @@ declare(strict_types=1);
  * NRG-Stack Lizenzprüfung (gemeinsame Datei, in jedem Modul identisch unter libs/NRGLicense.php).
  *
  * Gewerbegrenze: PV > 30 kWp ODER Wechselrichter > 30 kW. Genau 30,0 gilt als privat.
+ * Ab 1.4.0 zusätzlich evaluateCount() für Module mit Anzahl-Grenze (FrigateHub: > 6 Kameras).
  * Ablauf: Hinweis sofort, 30 Tage Probezeit, danach "paused" (Kernfunktion pausiert nur in
  * PV-Prognose, Lastprognose, EMS-Planung; alle anderen Module zeigen nur den Hinweis).
  *
@@ -24,10 +25,12 @@ declare(strict_types=1);
 if (!class_exists('NRGLicense', false)) {
     class NRGLicense
     {
-        public const VERSION = '1.3.0';
+        public const VERSION = '1.4.0';
         public const LIMIT_KWP = 30.0;
         public const LIMIT_KW = 30.0;
         public const TRIAL_DAYS = 30;
+        // 1.4.0 (Dietmar 08.12.2026): Grenze nach Anzahl, z. B. FrigateHub > 6 Kameras. Jedes Modul nennt seine Größe selbst.
+        public const LIMIT_CAMERAS = 6;
         public const AUTHOR = 'DG65';
         public const CONTACT = 'dietmar@gureth.eu';
         // Text für Module, die nur hinweisen und nicht pausieren:
@@ -79,6 +82,24 @@ if (!class_exists('NRGLicense', false)) {
             $result['licensed'] = false;
             $result['text'] = 'The trial has ended. Forecasts and planning are paused until a licence key is entered. Devices are not switched off and no data is deleted. Contact: ' . self::CONTACT;
             return $result;
+        }
+
+        /**
+         * 1.4.0: wie evaluate(), aber die Gewerbegrenze ist eine Anzahl (gewerblich, wenn $count > $limit).
+         * $what = englisches Wort für Text/Log, z. B. 'cameras'. Probezeit, Schlüssel und Pause wie bei evaluate().
+         */
+        public static function evaluateCount(string $key, string $bundle, string $libVersion, int $libDate, int $count, int $limit, string $what, int $now, int $firstExceeded): array
+        {
+            // Größenprüfung auf 0 setzen und das Ergebnis von evaluate() nur für gewerbliche Fälle übernehmen.
+            if ($count <= $limit) {
+                return ['state' => 'free', 'daysLeft' => 0, 'licensee' => '', 'expires' => '', 'reason' => '', 'text' => '', 'licensed' => true];
+            }
+            $r = self::evaluate($key, $bundle, $libVersion, $libDate, self::LIMIT_KWP + 1.0, 0.0, $now, $firstExceeded);
+            $r['reason'] = sprintf('%d %s above %d', $count, $what, $limit) . substr($r['reason'], (int) strpos($r['reason'] . ';', ';'));
+            if ($r['state'] === 'trial') {
+                $r['text'] = sprintf('This system exceeds the private-use limit (more than %d %s). Commercial use requires a licence. Trial: %d days left. Contact: %s', $limit, $what, $r['daysLeft'], self::CONTACT);
+            }
+            return $r;
         }
 
         /** @return array{ok:bool,licensee:string,expires:string,error:string,hint:string} */
