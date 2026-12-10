@@ -255,6 +255,11 @@
                     "suffix": " kWh"
                 },
                 {
+                    "type": "Button",
+                    "caption": "✔ Capacity is correct (also for exactly 10 kWh)",
+                    "onClick": "EMS_ConfirmCapacity($id);"
+                },
+                {
                     "type": "NumberSpinner",
                     "name": "BAT_RT_PV_Pct",
                     "caption": "Round-trip efficiency PV",

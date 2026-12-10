@@ -46,6 +46,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.117.0' => array('NEW: Button "Capacity is correct" in the battery section. It confirms the entered capacity, so the warning about the default value also disappears for batteries with exactly 10 kWh.', 'NEW: Button "Show news again" under "Documentation & help". It shows the news of the last three versions again, even after they were hidden.'),
     '0.115.0' => array('NEW: Licence check for commercial systems (PV over 30 kWp or inverter over 30 kW). Private systems are not affected. Above the limit a notice appears at the top of the form; after a 30-day trial the planning pauses until a licence key is entered, and the inverter runs in its own automatic mode. One key applies to all NRG-Stack modules (field "Licence key" under "Documentation & help").'),
     '0.114.0' => array('NEW: Charging target plans with the real charging power. Until now the plan assumed "Max. power"; a car that charges more slowly missed the target. EMS now uses the charging power measured by ChargerHub (from 0.17.0, measured once when the car is plugged in and charging is price-controlled) or, until then, the power learned from the archive of the wallbox. The planned charging windows are passed to ChargerHub.'),
     '0.113.0' => array('NEW: Grid signal in the day plan. With the slider "Consider grid signal (StromGedacht)" under the battery optimizer you decide how strongly the traffic light counts: the higher the setting, the more grid purchases at orange/red are avoided and super green is preferred. Only grid purchases are affected, never PV or feed-in. Default 0 % (off).'),
@@ -828,6 +829,7 @@ class EMS extends IPSModule
 
         // ── Formular-Optik (Verbund-Konvention, siehe SUITE.md) ──────
         $this->RegisterAttributeString('SeenNews', '');
+        $this->RegisterAttributeFloat('BatCapConfirmed', 0.0); // 0.117.0: vom Nutzer bestaetigte Kapazitaet (0 = nie)
         $this->RegisterAttributeBoolean('ForumHintDismissed', false);
 
         // ── KI-Assistent (0.95.0, Dietmar 04.11.2026): erklaert nur, steuert nie ──
@@ -956,6 +958,7 @@ class EMS extends IPSModule
                     'type'    => 'Label',
                     'caption' => 'Coordinates all NRG-Stack modules (InverterHub, MeterHub, ChargerHub, HeishaMon, Tessie, TibberGridRewards, StromGedacht, SteuerboxHub) via their *_GetFunctions contracts. Details: https://github.com/DG65/NRGEMS'
                 ),
+                array('type' => 'Button', 'caption' => '🆕 Show news again', 'onClick' => 'EMS_ShowNews($id);'),
             )
         ));
 
@@ -1564,6 +1567,23 @@ class EMS extends IPSModule
         $ver = $this->baseVersion((string)$this->getOwnVersion());
         $this->WriteAttributeString('SeenNews', $ver !== '' ? $ver : (string)array_key_first(EMS_NEWS_VERSIONS));
         $this->UpdateFormField('NewsPanel', 'visible', false);
+    }
+
+    /** 0.117.0: Neuigkeiten der letzten drei Versionen wieder einblenden (SeenNews auf die viertneueste Version). */
+    public function ShowNews()
+    {
+        $vers = array_keys(EMS_NEWS_VERSIONS);
+        usort($vers, 'version_compare');
+        $vers = array_reverse($vers);
+        $this->WriteAttributeString('SeenNews', isset($vers[3]) ? $vers[3] : '');
+        $this->ReloadForm();
+    }
+
+    /** 0.117.0: eingetragene Akkukapazitaet bestaetigen (Warnung zum Standardwert 10 kWh entfaellt). */
+    public function ConfirmCapacity()
+    {
+        $this->WriteAttributeFloat('BatCapConfirmed', (float)$this->ReadPropertyFloat('BAT_Capacity_kWh'));
+        $this->ReloadForm();
     }
 
     /** "↩️ Auf Standard zurücksetzen" im Bereich "🪟 Formular: Aufbau" (wirkt sofort über ein Attribut, Property bleibt). */
@@ -10365,7 +10385,8 @@ class EMS extends IPSModule
             }
         }
         $cap = $this->getPlantStorageKwh();
-        if ($this->ReadPropertyBoolean('BAT_Active') && ($cap['quelle'] ?? '') !== 'wechselrichter' && abs((float)$this->ReadPropertyFloat('BAT_Capacity_kWh') - 10.0) < 0.001) {
+        if ($this->ReadPropertyBoolean('BAT_Active') && ($cap['quelle'] ?? '') !== 'wechselrichter' && abs((float)$this->ReadPropertyFloat('BAT_Capacity_kWh') - 10.0) < 0.001
+            && abs((float)$this->ReadAttributeFloat('BatCapConfirmed') - (float)$this->ReadPropertyFloat('BAT_Capacity_kWh')) >= 0.001) {
             $add('warn', $this->t('The battery capacity is at the default value of 10 kWh and does not come from the inverter. Please enter the real usable capacity.'));
         }
         $th = array('TIB_Threshold_Charge' => $this->t('charging'), 'TIB_Threshold_Discharge' => $this->t('discharging'), 'TIB_Threshold_WB' => $this->t('vehicle charging'));

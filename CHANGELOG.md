@@ -2,6 +2,11 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.117.0 (2026-12-10)
+
+- Neu: Knopf „✔ Kapazität stimmt (auch bei genau 10 kWh)“ im Bereich Batterie. Er bestätigt die eingetragene Kapazität; die Warnung zum Standardwert 10 kWh entfällt dann auch bei Akkus mit genau 10 kWh (Hinweis boni127). Ändert man die Kapazität danach, gilt die Bestätigung nicht mehr.
+- Neu: Knopf „🆕 Neuigkeiten erneut anzeigen“ unter „📖 Dokumentation & Hilfe“. Zeigt die Neuigkeiten der letzten drei Versionen wieder an, auch nach „Verstanden – nicht mehr anzeigen“.
+
 ## 0.116.5 (2026-12-09)
 
 - Lizenzbaustein NRGLicense 1.4.0 (verbundweit gleiche Fassung). Für das EMS ändert sich nichts: Die Grenze bleibt 30 kWp / 30 kW Wechselrichterleistung; neu ist nur die Anzahl-Prüfung, die FrigateHub nutzt.

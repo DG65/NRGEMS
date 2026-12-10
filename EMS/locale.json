@@ -1215,7 +1215,11 @@
             "If the battery is in Tibber smart mode, Tibber controls it alone and EMS only observes. The guard checks once a day whether the battery has reached the target and sends a push message otherwise. It never intervenes.": "Ist der Akku bei Tibber im Smart-Modus, steuert Tibber ihn allein und das EMS beobachtet nur. Der Wächter prüft einmal am Tag, ob der Akku das Ziel erreicht hat, und schickt sonst eine Push-Nachricht. Er greift nie ein.",
             "Check the SOC while Tibber controls the battery": "Ladestand prüfen, solange Tibber den Akku steuert",
             "Check time (HH:MM)": "Prüfzeit (HH:MM)",
-            "SOC target at check time (%)": "Ladestand-Ziel zur Prüfzeit (%)"
+            "SOC target at check time (%)": "Ladestand-Ziel zur Prüfzeit (%)",
+            "NEW: Button \"Capacity is correct\" in the battery section. It confirms the entered capacity, so the warning about the default value also disappears for batteries with exactly 10 kWh.": "NEU: Knopf „Kapazität stimmt“ im Bereich Batterie. Er bestätigt die eingetragene Kapazität, damit verschwindet die Warnung zum Standardwert auch bei Akkus mit genau 10 kWh.",
+            "NEW: Button \"Show news again\" under \"Documentation & help\". It shows the news of the last three versions again, even after they were hidden.": "NEU: Knopf „Neuigkeiten erneut anzeigen“ unter „Dokumentation & Hilfe“. Er zeigt die Neuigkeiten der letzten drei Versionen wieder an, auch wenn sie ausgeblendet waren.",
+            "🆕 Show news again": "🆕 Neuigkeiten erneut anzeigen",
+            "✔ Capacity is correct (also for exactly 10 kWh)": "✔ Kapazität stimmt (auch bei genau 10 kWh)"
         }
     }
 }
