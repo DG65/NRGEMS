@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.118.0 (2026-12-10)
+
+- Neu: Wechselrichter, die nur laden und halten, aber nicht auf Befehl entladen können (InverterHub-Vertrag 1.12, Rückmeldung `rc_discharge`), z. B. dreiphasige Deye über den Zeitfensterweg ab InverterHub 0.99.0. Das EMS fordert dort kein gezieltes Entladen und kein Einspeisen an, sondern lässt den Wechselrichter in Automatik; der Akku versorgt das Haus dann von selbst. Alle anderen Wechselrichter unverändert.
+
 ## 0.117.0 (2026-12-10)
 
 - Neu: Knopf „✔ Kapazität stimmt (auch bei genau 10 kWh)“ im Bereich Batterie. Er bestätigt die eingetragene Kapazität; die Warnung zum Standardwert 10 kWh entfällt dann auch bei Akkus mit genau 10 kWh (Hinweis boni127). Ändert man die Kapazität danach, gilt die Bestätigung nicht mehr.

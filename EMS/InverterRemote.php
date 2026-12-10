@@ -54,6 +54,17 @@ trait EMSInverterRemote
         return $id > 0 && stripos((string)GetValue($id), 'solis') !== false;
     }
 
+    /**
+     * Vertrag 1.11 (0.118.0): rc_discharge = false -> Modus 2 nur mit +W (Deye-Zeitfensterweg: nur Netzladen und Halten, kein
+     * gezieltes Entladen/Einspeisen). Fehlt die Variable, gilt true (bisheriges Verhalten).
+     */
+    private function remoteCanDischarge(int $iid, string $ch): bool
+    {
+        if ($ch !== 'rc') { return true; }
+        $id = $this->findChildVariableIdByIdent($iid, 'rc_discharge');
+        return $id <= 0 || (bool)GetValue($id);
+    }
+
     private function remoteUsable(int $iid): bool
     {
         $ch = $this->remoteChannel($iid);
@@ -104,6 +115,9 @@ trait EMSInverterRemote
         $ch = $this->remoteChannel($iid);
         $modes = $this->remoteModes($iid, $ch);
         $has = function (int $m) use ($modes): bool { return in_array($m, $modes, true); };
+        $canDis = $this->remoteCanDischarge($iid, $ch);
+        // Modus 2 mit -W nur, wo der Adapter gezieltes Entladen kann; sonst Automatik (der Akku versorgt das Haus von selbst)
+        $has2n = function () use ($has, $canDis): bool { return $canDis && $has(2); };
         $r10 = function (float $x): int { return (int)(round(min($x, 40000.0) / 10.0) * 10); };
         $isHold = ((($mode === GW_MODE_AC_EXPORT || $mode === GW_MODE_STANDBY) && $powerW <= 0)
             || $mode === GW_MODE_CHARGE_PV || $mode === GW_MODE_BUY);
@@ -114,12 +128,12 @@ trait EMSInverterRemote
         } elseif ($mode === GW_MODE_BUY && $powerW > 0) {
             // Auto aus dem Netz: Bezug = Vorgabe (Ladeleistung - 200 W, carFromGridSetting()); Akku versorgt das Haus, nie das Auto
             if ($has(3)) { $dmode = 3; $dw = -$r10((float)$powerW); }
-            elseif ($has(2) && $this->remoteHouseDeficitW() >= 100.0) { $dmode = 2; $dw = -$r10($this->remoteHouseDeficitW()); }
+            elseif ($has2n() && $this->remoteHouseDeficitW() >= 100.0) { $dmode = 2; $dw = -$r10($this->remoteHouseDeficitW()); }
             elseif ($has(1)) { $dmode = 1; }
             else { $why = $unsupported(3); }
         } elseif (($mode === GW_MODE_AC_EXPORT || $mode === GW_MODE_SELL) && $powerW > 0) {
             if ($has(3)) { $dmode = 3; $dw = $r10((float)$powerW); }
-            elseif ($has(2)) { $dmode = 2; $dw = -$r10((float)$powerW + $this->remoteHouseDeficitW()); }
+            elseif ($has2n()) { $dmode = 2; $dw = -$r10((float)$powerW + $this->remoteHouseDeficitW()); }
             else { $why = $unsupported(3); }
         } elseif ($mode === GW_MODE_AC_IMPORT && $powerW > 0) {
             if ($has(3)) { $dmode = 3; $dw = -$r10((float)$powerW); $gridCharge = true; } else { $why = $unsupported(3); }
@@ -129,7 +143,8 @@ trait EMSInverterRemote
             else { $why = $unsupported(1); }
         } else {
             $disch = $this->solisDischargeW($iid, $mode, $powerW);
-            if ($disch > 0 && $has(2)) { $dmode = 2; $dw = -$disch; }
+            if ($disch > 0 && $has2n()) { $dmode = 2; $dw = -$disch; }
+            elseif ($disch > 0 && $has(2)) { $why = $this->t('this inverter cannot discharge on command, it discharges into the house by itself (automatic mode)'); }
             elseif ($disch > 0) { $why = $unsupported(2); }
             elseif ($mode !== GW_MODE_AUTO && $mode !== GW_MODE_STOP) {
                 $why = ($mode === GW_MODE_DISCHARGE || $mode === GW_MODE_BAT_DISCH)
