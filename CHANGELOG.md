@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.118.1 (2026-12-13)
+
+- Korrektur Akku-Optimierer: Stand der Akku bereits unter der Notstrom-Reserve (weil der Wechselrichter in der Automatik bis zu seiner eigenen Untergrenze entlädt), zählte das Auffüllen bis zur Reserve als Kosten ohne Nutzen. Der Optimierer plante dann tagelang kein Netzladen, obwohl sich der Preisunterschied gelohnt hätte. Er rechnet jetzt ab dem tatsächlichen Ladestand (nie unter dem Mindest-SOC).
+
 ## 0.118.0 (2026-12-10)
 
 - Neu: Wechselrichter, die nur laden und halten, aber nicht auf Befehl entladen können (InverterHub-Vertrag 1.12, Rückmeldung `rc_discharge`), z. B. dreiphasige Deye über den Zeitfensterweg ab InverterHub 0.99.0. Das EMS fordert dort kein gezieltes Entladen und kein Einspeisen an, sondern lässt den Wechselrichter in Automatik; der Akku versorgt das Haus dann von selbst. Alle anderen Wechselrichter unverändert.

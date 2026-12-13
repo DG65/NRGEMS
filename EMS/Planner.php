@@ -95,6 +95,13 @@ final class EMS_Planner
         for ($i = $fromSlot; $i < count($prices); $i++) { if (!isset($prices[$i]) || $prices[$i] === null) { break; } $n = $i + 1; }
         if ($n <= $fromSlot || (float)$ctx['capKwh'] <= 0.0) { return array(); }
         $cap = (float)$ctx['capKwh']; $floor = (float)$ctx['socMin'] + (float)$ctx['socReserve'];
+        // 0.118.1 (Befund Paul 13.12.2026): Steht der Akku schon unter der Notstrom-Reserve, hat der Wechselrichter sie in der
+        // Automatik nicht gehalten. Gerechnet wird dann ab dem echten Ladestand (nie unter socMin). Vorher zaehlte das Auffuellen
+        // bis zur Reserve als reine Kosten ohne Nutzen, und der Optimierer lud tagelang nicht (Paul: 10 % statt 20 %, 9.-13.12.).
+        if ($soc < $floor) {
+            $floor = max((float)$ctx['socMin'], $soc);
+            $ctx['socReserve'] = $floor - (float)$ctx['socMin'];
+        }
         $etaAc = $this->etaAc; $etaPv = $this->etaPv; $feed = (float)($ctx['feedTariff'] ?? 0.0);
         $cyc = (float)($ctx['cycleCost'] ?? 0.0); $disKw = (float)$ctx['dischargeKw'];
         $step = 0.5; $ns = (int)round(100.0 / $step);

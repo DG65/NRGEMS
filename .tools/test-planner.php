@@ -46,6 +46,11 @@ $o = $p->optimizeBattery($prices, array_fill(0, 96, 0.0), array_fill(0, 96, 1500
 $charge = count(array_filter($o, fn($x, $i) => $i < 24 && $x['act'] === 'charge', ARRAY_FILTER_USE_BOTH));
 ok('Billige Nacht (20 ct), teurer Abend (45 ct): nachts wird geladen', $charge > 0, (string)$charge);
 ok('Der Akku wird abends genutzt (SOC sinkt von 17 bis 22 Uhr)', $o[68]['soc'] > $o[87]['soc'], json_encode([$o[68]['soc'], $o[87]['soc']]));
+$cr = array_merge($ctx, ['socReserve' => 10.0, 'capKwh' => 114.0, 'chargeKw' => 16.0, 'dischargeKw' => 16.0, 'cycleCost' => 0.015]);
+$pr = []; for ($i = 0; $i < 96; $i++) { $pr[$i] = ($i < 24) ? 0.33 : (($i >= 28 && $i < 48) ? 0.48 : 0.36); }
+$o2 = $p->optimizeBattery($pr, array_fill(0, 96, 0.0), array_fill(0, 96, 4000.0), 0, 10.0, $cr);
+$ch2 = count(array_filter($o2, fn($x, $i) => $i < 24 && $x['act'] === 'charge', ARRAY_FILTER_USE_BOTH));
+ok('Akku unter der Notstrom-Reserve (10 % bei Grenze 20 %): bei 33/48 ct wird trotzdem geladen (Paul 13.12.)', $ch2 > 0, (string)$ch2);
 $flat = $p->optimizeBattery(array_fill(0, 96, 0.30), array_fill(0, 96, 0.0), array_fill(0, 96, 1500.0), 0, 50.0, $ctx);
 ok('Gleicher Preis den ganzen Tag: nie Netzladen (Verluste lohnen nicht)', count(array_filter($flat, fn($x) => $x['act'] === 'charge')) === 0);
 ok('Ohne Preise: leeres Ergebnis', $p->optimizeBattery([], [], [], 0, 50.0, $ctx) === []);
