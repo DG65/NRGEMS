@@ -32,9 +32,10 @@ trait EMSPlanRecorder
         return $day;
     }
 
-    /** Liste runden (kleinere Datei); null bleibt null = kein Wert, nie 0. */
+    /** Kurve nach Slot ordnen (die Planung fuellt heute und morgen abwechselnd) und runden; null bleibt null = kein Wert, nie 0. */
     private static function planRecRound(array $list, int $dec): array
     {
+        ksort($list);
         return array_map(function ($v) use ($dec) { return $v === null ? null : round((float)$v, $dec); }, $list);
     }
 

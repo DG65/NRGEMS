@@ -42,6 +42,8 @@ $raw = $emsB->GetPlanRecording($today); $day = json_decode($raw, true); $run = $
 check('Ein Lauf mit allen acht Bloecken', count($day['runs'] ?? []) === 1 && array_keys($run['c']) === ['P', 'V', 'L', 'M', 'W', 'G', 'C', 'X'], json_encode(array_keys($run['c'] ?? [])));
 $b = function (string $k) use ($day, $run) { return $day['blobs'][$run['c'][$k]]; };
 check('PV p10 und p50 getrennt, Ladekurve und Startladestand enthalten', count($b('M')) === 192 && abs($b('M')[48] - 3000.1) < 0.01 && abs($b('W')[48] - 1200.0) < 0.1 && count($b('C')) === 2 && $run['soc'] == 55.0, json_encode([$b('M')[48], $b('W')[48], $b('C'), $run['soc']]));
+$ordnung = []; foreach (['P', 'V', 'L', 'M', 'W'] as $n) { $ordnung[$n] = array_keys($b($n)) === range(0, count($b($n)) - 1); }
+check('Alle Kurven als Liste in zeitlicher Reihenfolge ab 0:00 heute (0.119.1)', !in_array(false, $ordnung, true), json_encode($ordnung));
 check('Einstellungen vorhanden, nichts ausserhalb der festen Liste (z. B. KI-Modell)', ($b('X')['PLAN_Optimizer'] ?? null) === true && $b('X')['capKwh'] == 20.0 && strpos($raw, 'geheim') === false);
 
 // Nachrechnen NUR aus der Aufzeichnung, ohne Modul: beweist, dass kein Eingang fehlt

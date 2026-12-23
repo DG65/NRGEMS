@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.119.1 (2026-12-23)
+
+- Korrektur Planungsdaten aufzeichnen: Preis-, PV- und Lastkurve lagen in der Aufzeichnung abwechselnd für heute und morgen statt in zeitlicher Reihenfolge. Jeder Wert trug die richtige Viertelstunde, mit 0.119.0 aufgezeichnete Läufe bleiben nutzbar (Zuordnung über den Schlüssel). Planung und Steuerung unverändert.
+
 ## 0.119.0 (2026-12-23)
 
 - Neu: Planungsdaten aufzeichnen (Bereich „📅 Planung“, ab Werk aus). Bei jeder Berechnung des Tagesplans speichert das EMS, was es in diesem Moment wusste (Preise, PV- und Lastprognose, Ladestand, Ladekurve, Planungseinstellungen) und was es entschieden hat. Damit lässt sich später prüfen, ob andere Einstellungen besser gewesen wären. Die Zahl legt fest, wie viele Tage aufbewahrt werden (0 = aus). Abgeschlossene Tage liegen in einem Medienobjekt unter der EMS-Instanz. Planung und Steuerung ändern sich nicht.
