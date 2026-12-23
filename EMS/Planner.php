@@ -43,7 +43,7 @@ final class EMS_Planner
      * vorher an drei Stellen eigen gerechnet). PV-Ueberschuss laedt mit eta_pv (gedeckelt durch Ladeleistung und freien Platz),
      * der Rest geht ins Netz. Fehlbedarf: bei 'auto' entlaedt der Akku oberhalb der Reserve, gedeckelt auf die Entladeleistung
      * am Akku (dischargeKw), ans Haus kommt davon eta_ac an; sonst Netz. 'charge' laedt zusaetzlich aus dem Netz mit
-     * eta_ac (Ladeleistung, maxW, freier Platz). 'hold' tut nichts ausser PV-Laden.
+     * eta_ac (Ladeleistung, maxW, freier Platz). 'hold' tut nichts ausser PV-Laden, bei holdPvCharge = false (GoodWe-Modus 8) auch das nicht.
      * @return array{0: float, 1: float, 2: float, 3: float, 4: float, 5: float} [SOC, Netzbezug, Einspeisung, PV-Ladung, Akku ans Haus,
      *         Netzladung] -- Energien in kWh; Liste statt Schluessel, weil der Optimierer die Funktion sehr oft ruft
      */
@@ -58,7 +58,12 @@ final class EMS_Planner
         $sur = $pvW - $loadW;
         $imp = 0.0; $exp = 0.0; $g = 0.0; $out = 0.0; $in = 0.0;
         $room = max(0.0, (100.0 - $soc) / 100.0 * $cap);
-        if ($sur > 0.0) {
+        // 0.118.2 (Messung 22.12.2026): GoodWe haelt ueber Modus 8 (Batterie-Bereitschaft), dort ruht der Akku ganz, auch bei
+        // PV-Ueberschuss -- der geht ins Netz. holdPvCharge = false bildet das ab; fehlt der Schluessel, laedt 'hold' wie bisher aus
+        // PV (Solis/Fernsteuerung geben das Halten bei PV-Ueberschuss frei, der Akku laedt dann in Automatik).
+        if ($sur > 0.0 && $act === 'hold' && empty($ctx['holdPvCharge'] ?? true)) {
+            $exp = $sur / 1000.0 * 0.25;
+        } elseif ($sur > 0.0) {
             $g = min($sur / 1000.0 * 0.25 * $etaPv, $chgKw * 0.25, $room);
             $soc += $g / $cap * 100.0; $room -= $g;
             $exp = max(0.0, $sur / 1000.0 * 0.25 - $g / $etaPv);

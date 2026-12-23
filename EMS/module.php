@@ -718,6 +718,8 @@ class EMS extends IPSModule
         $this->RegisterAttributeString('PriceSourceNote', '');      // Herkunft des aktuellen Preises ('' = unbekannt)
         $this->RegisterAttributeString('PriceEstimate', '');
         $this->RegisterAttributeInteger('LicenseSince', 0);         // Gewerbegrenze: erster Ueberschreitungszeitpunkt (nie zurueckgesetzt)        // '' = echte Preise; sonst Klartext, welcher Tag geschaetzt ist (Vorentladen gesperrt)
+        $this->RegisterAttributeFloat('SocLastGood', 0.0);     // 0.118.2: letzter SOC ueber 0 (Aussetzer-Filter)
+        $this->RegisterAttributeInteger('SocZeroSince', 0);    // 0.118.2: seit wann der SOC 0 meldet (0 = nicht)
         for ($i = 1; $i <= 2; $i++) {
             $this->RegisterAttributeInteger('WB' . $i . 'CurrentSentA', -1);    // zuletzt gesendete Stromstaerke (Ladearten), -1 = noch nichts
             $this->RegisterAttributeInteger('WB' . $i . 'CurrentSentAt', 0);
@@ -3101,7 +3103,7 @@ class EMS extends IPSModule
         $lim = $this->getBatteryPowerLimitsKw($inv, $maxW, $capKwh);
         $ctx = array('capKwh' => $capKwh, 'chargeKw' => $lim['chargeKw'], 'dischargeKw' => $lim['dischargeKw'], 'chargeCurve' => $this->chargeCurveKw(),
             'maxW' => $maxW, 'socMin' => (float)$this->ReadPropertyInteger('BAT_SOC_Min'), 'socReserve' => (float)$this->ReadPropertyInteger('BAT_SOC_Reserve_Backup'),
-            'margin' => (float)$this->ReadPropertyInteger('BAT_SOC_Safety_Margin_Pct'));
+            'margin' => (float)$this->ReadPropertyInteger('BAT_SOC_Safety_Margin_Pct'), 'holdPvCharge' => $this->holdChargesFromPv());
         $base0 = strtotime('today');
         $r = $this->gridImportOutlookCore($prices, $pv, $load, $ops, (int)floor(($now - $base0) / 900), (int)floor(($fromTs - $base0) / 900),
             (int)ceil(($toTs - $base0) / 900), (float)$this->getCurrentBatterySoc(), $loadDeltaW, $ctx);
@@ -3977,11 +3979,42 @@ class EMS extends IPSModule
      * Feature nutzte die vorhandene Discovery nicht). readState() bleibt
      * unveraendert (dort schon korrekt, inkl. Leistungswerten).
      */
+    /**
+     * 0.118.2: Ob der Akku bei "Akku halten" noch aus PV laedt. GoodWe haelt ueber Modus 8 (Batterie-Bereitschaft), dort ruht der
+     * Akku ganz und der PV-Ueberschuss wird eingespeist (gemessen 22.12.2026, Akku -100 W bei 85 % SOC und 2,6 kW Einspeisung).
+     * Solis und die Fernsteuerung geben das Halten bei PV-Ueberschuss frei, dort laedt der Akku weiter aus PV.
+     */
+    private function holdChargesFromPv(): bool
+    {
+        return $this->batteryInverterKind() !== 'goodwe';
+    }
+
+    /**
+     * 0.118.2: Einzelne SOC-Aussetzer auf 0 % verwerfen (Befund 22./23.12.2026: viermal kurz 0 % bei Lesestoerungen, davor und
+     * danach 44 %). Ein Sprung auf 0 aus mehr als 5 % gilt erst, wenn er 5 Minuten anhaelt; bis dahin zaehlt der letzte gute Wert.
+     */
+    private function socDropoutFilter(float $soc): float
+    {
+        $now = time();
+        $last = $this->ReadAttributeFloat('SocLastGood');
+        if ($soc > 0.0) {
+            if ($last !== $soc) { $this->WriteAttributeFloat('SocLastGood', $soc); }
+            if ($this->ReadAttributeInteger('SocZeroSince') !== 0) { $this->WriteAttributeInteger('SocZeroSince', 0); }
+            return $soc;
+        }
+        if ($last <= 5.0) { return $soc; }
+        $since = $this->ReadAttributeInteger('SocZeroSince');
+        if ($since === 0) { $this->WriteAttributeInteger('SocZeroSince', $now); return $last; }
+        if ($now - $since < 300) { return $last; }
+        $this->WriteAttributeFloat('SocLastGood', 0.0);
+        return $soc;
+    }
+
     private function getCurrentBatterySoc()
     {
         $inv = $this->getInverterEntry();
         if ($inv !== null && ($inv['socID'] ?? 0) > 0) {
-            return (float)$this->readDiscoveredVar($inv['socID'], 0);
+            return $this->socDropoutFilter((float)$this->readDiscoveredVar($inv['socID'], 0));
         }
         $soc = (float)$this->readVar('VAR_BAT1_SOC', 0);
         if ($this->ReadPropertyInteger('BAT_String_Count') >= 2) {
@@ -6037,7 +6070,7 @@ class EMS extends IPSModule
             'avgHouseW' => $avgHouseW, 'houseLoadSlots' => $houseLoadSlotsToday, 'fcMinPower' => $fcMinPower,
             'socTargetDay' => $socTargetDay, 'hystSoc' => $hystSoc,
             'socMin' => $socMin, 'socReserve' => $socReserve, 'socTargetNight' => $socTargetNight,
-            'capKwh' => $capKwh, 'chargeKw' => $chargeKw, 'chargeCurve' => $this->chargeCurveKw(), 'dischargeKw' => $dischargeKw, 'maxW' => $maxW,
+            'capKwh' => $capKwh, 'chargeKw' => $chargeKw, 'chargeCurve' => $this->chargeCurveKw(), 'dischargeKw' => $dischargeKw, 'maxW' => $maxW, 'holdPvCharge' => $this->holdChargesFromPv(),
             'feedTariff' => $feedTariff, 'thCharge' => $thCharge, 'thDischarge' => $thDischarge,
             'cycleCost' => $this->cycleCostCt() / 100.0,
             'refMode' => $this->chargeReferenceMode(),
@@ -6418,7 +6451,7 @@ class EMS extends IPSModule
             'socMin' => (float)$this->ReadPropertyInteger('BAT_SOC_Min'),
             'socReserve' => (float)$this->ReadPropertyInteger('BAT_SOC_Reserve_Backup'),
             'socTargetNight' => (float)$this->ReadPropertyInteger('BAT_SOC_Target_Night'),
-            'capKwh' => $capKwh, 'chargeKw' => $batLimits['chargeKw'], 'dischargeKw' => $batLimits['dischargeKw'], 'maxW' => $maxW,
+            'capKwh' => $capKwh, 'chargeKw' => $batLimits['chargeKw'], 'dischargeKw' => $batLimits['dischargeKw'], 'maxW' => $maxW, 'holdPvCharge' => $this->holdChargesFromPv(),
             'feedTariff' => $tarif['eur'], 'thCharge' => $this->priceThresholds($prices)['charge'],
             'thDischarge' => $this->priceThresholds($prices)['discharge'],
             'negativpreisPflicht' => $negativpreisPflicht,
@@ -8048,7 +8081,7 @@ class EMS extends IPSModule
         $s['bat_active'] = $this->ReadPropertyBoolean('BAT_Active')
             || ($fromIhub && ($inv['batPowerID'] ?? 0) > 0);
         if ($fromIhub && ($inv['socID'] ?? 0) > 0) {
-            $s['bat_soc']   = (float)$this->readDiscoveredVar($inv['socID'], 0);
+            $s['bat_soc']   = $this->socDropoutFilter((float)$this->readDiscoveredVar($inv['socID'], 0));
             $s['bat_pow_w'] = (float)$this->readDiscoveredVar($inv['batPowerID'] ?? 0, 0);
         } elseif ($s['bat_active']) {
             $soc1           = (float)$this->readVar('VAR_BAT1_SOC',   0);

@@ -2,6 +2,11 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.118.2 (2026-12-23)
+
+- Korrektur Akku-Optimierer bei GoodWe: „Akku halten“ läuft dort über die Batterie-Bereitschaft (Modus 8). Darin ruht der Akku ganz, ein PV-Überschuss wird eingespeist statt geladen (gemessen am 22.12.: Akku bei 85 % SOC in Ruhe, bis 2,6 kW Einspeisung). Der Plan rechnete beim Halten aber weiter mit Laden aus PV und bewertete Haltefenster mit Sonne zu günstig. Er rechnet jetzt wie das Gerät und plant bei erwartetem PV-Überschuss Automatik, damit der Akku die Sonne aufnimmt. Solis und die Fernsteuerung (Deye, SolaX u. a.) geben das Halten bei PV-Überschuss ohnehin frei; dort ändert sich nichts.
+- Einzelne Aussetzer des Akku-Ladestands auf 0 % (z. B. bei kurzen Lesestörungen am Wechselrichter) werden verworfen. Bis der Wert 5 Minuten lang bei 0 % bleibt, rechnet das EMS mit dem letzten gültigen Ladestand weiter.
+
 ## 0.118.1 (2026-12-13)
 
 - Korrektur Akku-Optimierer: Stand der Akku bereits unter der Notstrom-Reserve (weil der Wechselrichter in der Automatik bis zu seiner eigenen Untergrenze entlädt), zählte das Auffüllen bis zur Reserve als Kosten ohne Nutzen. Der Optimierer plante dann tagelang kein Netzladen, obwohl sich der Preisunterschied gelohnt hätte. Er rechnet jetzt ab dem tatsächlichen Ladestand (nie unter dem Mindest-SOC).

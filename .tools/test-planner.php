@@ -26,6 +26,10 @@ ok('Automatik, 2 kW Last, kein PV: 0,5 kWh ans Haus, kein Netz', abs($b[4] - 0.5
 ok('Akku gibt dafuer 0,5 / eta ab: SOC sinkt um 5,27 Punkte', abs(50.0 - $b[0] - 0.5 / $eta / 10.0 * 100.0) < 1e-9, json_encode($b));
 $b = $p->batteryStep(50.0, 0.0, 2000.0, 'hold', $ctx);
 ok('Halten: Akku unveraendert, Haus 0,5 kWh aus dem Netz', $b[0] === 50.0 && abs($b[1] - 0.5) < 1e-9, json_encode($b));
+$b = $p->batteryStep(50.0, 6000.0, 1000.0, 'hold', $ctx);
+ok('Halten ohne Angabe (Solis/Fernsteuerung): PV-Ueberschuss laedt wie bisher', abs($b[3] - 1.0) < 1e-9, json_encode($b));
+$b = $p->batteryStep(50.0, 6000.0, 1000.0, 'hold', array_merge($ctx, ['holdPvCharge' => false]));
+ok('Halten GoodWe (Modus 8): Akku ruht, 5 kW PV-Ueberschuss = 1,25 kWh ins Netz', $b[0] === 50.0 && abs($b[3]) < 1e-9 && abs($b[2] - 1.25) < 1e-9, json_encode($b));
 $b = $p->batteryStep(50.0, 0.0, 8000.0, 'auto', $ctx);
 ok('Last ueber der Entladegrenze: ans Haus nur 4 kW x eta (Grenze am Akku), Rest aus dem Netz', abs($b[4] - 1.0 * $eta) < 1e-9 && abs($b[1] - (2.0 - $eta)) < 1e-9, json_encode($b));
 $b = $p->batteryStep(10.5, 0.0, 2000.0, 'auto', $ctx);
