@@ -41,6 +41,8 @@ EMS saved or lost money compared with the inverter's plain automatic mode.
   all price decisions.
 - **EMS balance, invoice check, battery cost price, special events** (days with feed-in limitation, negative
   prices or §14a are marked so that learning modules do not treat them as normal days).
+- **Record planning data (optional, off by default):** stores prices, forecasts, state of charge, settings and the
+  decision for every plan calculation, so that other settings can be recalculated later.
 
 Priority: **law/grid operator > aggregator (Grid Rewards) > EMS optimization > comfort.**
 
@@ -102,7 +104,7 @@ where the device is not claimed by another actor (`managedBy`).
 - **Other modules** (e.g. Dashboard) use the public functions, including `EMS_GetDayPlan`,
   `EMS_GetCurrentDecision`, `EMS_GetSelfBalance`, `EMS_GetManualPlan`/`EMS_SetManualPlan`,
   `EMS_GetWeekTargets`/`EMS_SetWeekTargets`, `EMS_GetBatteryCost`, `EMS_GetSpecialEvents`,
-  `EMS_GetGridImportOutlook`.
+  `EMS_GetGridImportOutlook`, `EMS_GetPlanRecordingDays`/`EMS_GetPlanRecording`.
 
 ## Key settings
 
@@ -111,6 +113,7 @@ where the device is not claimed by another actor (`managedBy`).
 | Round-trip efficiency PV → battery → house | 91 % | Loss when the battery is charged from PV |
 | Round-trip efficiency grid → battery → house | 82 % | Loss when charging from the grid; decides when grid charging pays off |
 | Grid charging safety factor | 90 % | Margin against forecast errors (100 = off) |
+| Record planning data | 0 days (off) | How long recorded planning data is kept |
 | Night window / evening minimum SOC | depends on the system | Frame for grid charging and reserve |
 
 ## Safety notes

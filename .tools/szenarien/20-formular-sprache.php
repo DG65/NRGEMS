@@ -43,10 +43,12 @@ check('Position 1 + Aufgeklappt: Benachrichtigungen ganz vorn unter den Fachpane
 $ki = array_values(array_filter($c1, function ($c) { return strpos($c, '🤖 KI-Assistent') === 0; }));
 check('Ausgeblendet: KI-Panel bleibt im Formular, aber visible=false; Aufbau-Caption zaehlt es', count($ki) === 1 && strpos($ki[0], '#hidden') !== false && count(array_filter($c1, function ($c) { return strpos($c, '(1 ausgeblendet)') !== false; })) === 1, json_encode($ki, JSON_UNESCAPED_UNICODE));
 check('Unbekannter Schluessel stoert nicht, feste Panels oben bleiben oben (Doku vor Allgemein)', array_search('📖 Dokumentation & Hilfe', array_map(function ($c) { return preg_replace('/#.*$/', '', $c); }, $c1)) < $iAll);
-$GLOBALS['FORMFIELD'] = [];
+// 0.115.1: Zuruecksetzen wirkt ueber ein Attribut + ReloadForm, die Liste wird nicht mehr per UpdateFormField(values) geschrieben
+$GLOBALS['FORMFIELD'] = []; $GLOBALS['RELOADFORM'] = 0;
 $tx = $ems->ResetFormLayout();
-$rows = json_decode($GLOBALS['FORMFIELD']['FormLayout']['values'] ?? '[]', true);
-check('Reset: alle 14 Fachpanels in Standardreihenfolge ohne Haken, Klartext mit Uebernehmen (0.106.7)', count($rows) === 14 && $rows[0]['Key'] === 'general' && $rows[11]['Key'] === 'notify' && $rows[13]['Key'] === 'inverter' && empty($rows[3]['Hidden']) && strpos($tx, 'Übernehmen') !== false, json_encode($rows));
+$rows = []; foreach (json_decode($ems->GetConfigurationForm(), true)['elements'] as $el) { if (($el['name'] ?? '') === 'PanelFormLayout') { foreach ($el['items'] as $it) { if (($it['name'] ?? '') === 'FormLayout') { $rows = $it['values']; } } } }
+check('Reset: Formular neu geladen, Liste nicht per UpdateFormField geschrieben, Klartext (0.115.1)', $GLOBALS['RELOADFORM'] === 1 && !isset($GLOBALS['FORMFIELD']['FormLayout']) && strpos($tx, 'Standard') !== false, $tx);
+check('Reset: alle 14 Fachpanels in Standardreihenfolge ohne Haken', count($rows) === 14 && $rows[0]['Key'] === 'general' && $rows[11]['Key'] === 'notify' && $rows[13]['Key'] === 'inverter' && array_filter($rows, function ($r) { return $r['Hidden'] || $r['Opened'] || $r['Closed']; }) === [], json_encode($rows));
 check('Reset: Spalte Bereich (Listenzelle) selbst uebersetzt (0.106.7: neue Bereichsnamen)', ($rows[0]['Panel'] ?? '') === '▶️ Betrieb' && ($rows[10]['Panel'] ?? '') === '🤖 KI-Assistent' && ($rows[7]['Panel'] ?? '') === '⚡ Netz & Gesetz', json_encode($rows, JSON_UNESCAPED_UNICODE));
 prop('FormLayout', '[]');
 

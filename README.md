@@ -41,6 +41,8 @@ nach, ob das EMS gegenüber der reinen Wechselrichter-Automatik gespart oder ver
   Preis-Entscheidungen.
 - **EMS-Bilanz, Rechnungsprüfung, Akku-Einstandspreis, Sondereffekte** (Tage mit Einspeisereduktion, Negativpreis,
   §14a werden markiert, damit lernende Module sie nicht als Normaltag lernen).
+- **Planungsdaten aufzeichnen (optional, ab Werk aus):** hält je Planberechnung Preise, Prognosen, Ladestand,
+  Einstellungen und Entscheidung fest, damit sich andere Einstellungen später nachrechnen lassen.
 
 Priorität: **Gesetz/Netzbetreiber > Vermarkter (Grid Rewards) > EMS-Optimierung > Komfort.**
 
@@ -102,7 +104,7 @@ wo das Gerät dem EMS nicht von einem anderen Akteur entzogen ist (`managedBy`).
 - **Andere Module** (z. B. Dashboard) nutzen die öffentlichen Funktionen, u. a. `EMS_GetDayPlan`,
   `EMS_GetCurrentDecision`, `EMS_GetSelfBalance`, `EMS_GetManualPlan`/`EMS_SetManualPlan`,
   `EMS_GetWeekTargets`/`EMS_SetWeekTargets`, `EMS_GetBatteryCost`, `EMS_GetSpecialEvents`,
-  `EMS_GetGridImportOutlook`.
+  `EMS_GetGridImportOutlook`, `EMS_GetPlanRecordingDays`/`EMS_GetPlanRecording`.
 
 ## Wichtige Einstellungen
 
@@ -111,6 +113,7 @@ wo das Gerät dem EMS nicht von einem anderen Akteur entzogen ist (`managedBy`).
 | Rundwirkungsgrad PV → Akku → Haus | 91 % | Verlust, wenn der Akku aus PV geladen wird |
 | Rundwirkungsgrad Netz → Akku → Haus | 82 % | Verlust beim Netzladen; bestimmt, ab wann Netzladen lohnt |
 | Sicherheitsfaktor Netzladen | 90 % | Puffer gegen Prognosefehler (100 = aus) |
+| Planungsdaten aufzeichnen | 0 Tage (aus) | Aufbewahrung der aufgezeichneten Planungsdaten |
 | Nachtfenster / Abend-Mindest-SOC | anlagenabhängig | Rahmen für Netzladen und Reserve |
 
 ## Sicherheitshinweise

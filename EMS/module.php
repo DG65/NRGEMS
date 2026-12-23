@@ -39,6 +39,7 @@ define('EMS_OP_HOLD',          8); // Akku halten: GoodWe-Modus 8 (Batterie-Bere
 define('EMS_LOG_OFF',         0);
 define('EMS_GRIDSIG_MAX_EUR', 0.10); // 0.113.0: Netzsignal-Aufschlag bei Rot und 100 % Gewichtung (EUR je kWh Netzbezug)
 define('EMS_LOG_BASIC',       1);
+define('EMS_PLANREC_MAX_RUNS', 300); // Aufzeichnung: Planungslaeufe je Tag (normal 96, mehr nur bei geaenderten Eingaben)
 define('EMS_LOG_VERBOSE',     2);
 
 // Formular-Konvention (siehe EMS/SUITE.md "Einheitliche Formular-Optik"):
@@ -46,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.119.0' => array('NEW: Record planning data. Under "📅 Planning" you can set for how many days the EMS keeps what it knew at each calculation of the day plan (prices, forecasts, state of charge, settings) and what it decided. This makes it possible to check later whether other settings would have been better. Off by default; planning and control do not change.'),
     '0.118.0' => array('NEW: Inverters that can charge and hold but not discharge on command (e.g. three-phase Deye via time windows, InverterHub 0.99.0) are left in automatic mode instead of being asked to discharge.'),
     '0.117.0' => array('NEW: Button "Capacity is correct" in the battery section. It confirms the entered capacity, so the warning about the default value also disappears for batteries with exactly 10 kWh.', 'NEW: Button "Show news again" under "Documentation & help". It shows the news of the last three versions again, even after they were hidden.'),
     '0.115.0' => array('NEW: Licence check for commercial systems (PV over 30 kWp or inverter over 30 kW). Private systems are not affected. Above the limit a notice appears at the top of the form; after a 30-day trial the planning pauses until a licence key is entered, and the inverter runs in its own automatic mode. One key applies to all NRG-Stack modules (field "Licence key" under "Documentation & help").'),
@@ -196,6 +198,7 @@ define('GUID_TILE_VISU', '{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}'); // Kachel-Vi
 require_once __DIR__ . '/../libs/NRGLicense.php';
 require_once __DIR__ . '/FormLayout.php';
 require_once __DIR__ . '/Planner.php';
+require_once __DIR__ . '/PlanRecorder.php';
 require_once __DIR__ . '/Inverter.php';
 require_once __DIR__ . '/InverterGoodwe.php';
 require_once __DIR__ . '/InverterSolis.php';
@@ -208,6 +211,7 @@ require_once __DIR__ . '/Vehicle.php';
 class EMS extends IPSModule
 {
     use EMSFormLayout;
+    use EMSPlanRecorder;
     use EMSInverterKind;
     use EMSInverterGoodwe;
     use EMSInverterSolis;
@@ -845,6 +849,8 @@ class EMS extends IPSModule
         // ── Selbstbilanz (0.96.0, Dietmar 07.11.2026: "du lernst nicht aus der Vergangenheit") ──
         $this->RegisterAttributeString('SelfBalance', '{}');
         $this->RegisterAttributeString('FormLayoutResetOf', '');               // 0.115.1: "Auf Standard" ohne Listen-Schreibweg (md5 des ignorierten Stands)
+        $this->RegisterPropertyInteger('PLAN_Record_Days', 0);                 // Aufzeichnung der Planungseingaenge: Aufbewahrung in Tagen, 0 = aus
+        $this->RegisterAttributeString('PlanRecording', '{}');                 // {"Y-m-d": gepackter Tag} bis zur Auslagerung ins Medienobjekt
         $this->RegisterAttributeString('FcLearn', '{}');                       // {"Y-m-d": {pvFc, loadFc, pvAct, loadAct}} Prognose gegen Ist je Tag                   // {"Y-m-d": {ist, auto, imp, exp}} je Tag, 60 Tage
         $this->RegisterVariableFloat('EMS_SelfBalance30', $this->t('EMS balance 30 days vs. inverter automatic mode (EUR, + = saved)'), '', 110);
     }
@@ -1040,6 +1046,14 @@ class EMS extends IPSModule
                 ),
             )
         ));
+
+        foreach ($form['elements'] as &$planEl) {
+            if (($planEl['name'] ?? '') !== 'PanelDayplan') { continue; }
+            foreach ($planEl['items'] as $k => $it) {
+                if (($it['name'] ?? '') === 'PLAN_RecordStatus') { $planEl['items'][$k]['caption'] = $this->planRecStatusLine(); }
+            }
+        }
+        unset($planEl);
 
         // 0a. Logging nur auf Klick (Symcon-Review 30.10.2026), erscheint nur, solange etwas fehlt
         $form['elements'][] = $this->selfBalancePanel();
@@ -6191,6 +6205,7 @@ class EMS extends IPSModule
         }
         $ctx['gridSig'] = $this->gridSignalSurcharges($this->ReadPropertyInteger('PLAN_GridSignal_Weight'), count($dpP));
         $dp = $this->ReadPropertyBoolean('PLAN_Optimizer') ? $this->optimizeBattery($dpP, $dpPvX, $dpL, $nowSlot, $soc, $ctx, $dpForced, $estFrom) : array();
+        $planStartSoc = $soc; // $soc laeuft unten mit der Simulation weiter
 
         // 0.93.0: Nachtziel nach Bedarf bis zur naechsten Nacht (heute: Fensterende bis Mitternacht, morgen: bis Tagesende)
         $ctxNwToday = $ctx; $nightNeedToday = null; $nightNeedTomorrow = null;
@@ -6353,6 +6368,10 @@ class EMS extends IPSModule
         $this->WriteAttributeString('DayPlanTomorrow', json_encode($tomorrowPlan));
 
         $written = $this->writeDayPlanEvent($plan);
+
+        // Eingaenge und Ergebnis dieses Laufs mitschreiben (Standard aus), siehe PlanRecorder.php
+        $this->planRecord(array('P' => $dpP, 'V' => $dpPvX, 'L' => $dpL, 'M' => $pv50All, 'W' => $pvLowAll, 'slot' => $nowSlot, 'soc' => $planStartSoc,
+            'est' => $estFrom, 'ctx' => $ctx, 'forced' => $dpForced, 'dp' => $dp, 'plan' => $plan, 'tomorrow' => $tomorrowPlan));
 
         // Rueckgabewert fuer den Formular-Button (20.08.2026, Live-Fund:
         // "ich druecke den Button und sehe keine Rueckmeldung" -- gleicher

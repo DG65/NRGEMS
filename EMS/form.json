@@ -957,7 +957,10 @@
                 {
                     "type": "Label",
                     "caption": "In the day plan the night window appears as \"Grid charging\" (cheapest quarter-hours, target as for night charging above) and \"Hold battery (grid import)\" (remaining quarter-hours with a price below 95 % of the feed-in tariff; more expensive quarter-hours are still supplied by the battery). The reasoning per quarter-hour states rank and price. Caution: grid charging has legal consequences for mixed storage systems (feed-in tariff, exclusivity) — only enable it deliberately if this has been clarified for your system."
-                }
+                },
+                { "type": "NumberSpinner", "name": "PLAN_Record_Days", "caption": "Record planning data", "minimum": 0, "maximum": 365, "suffix": " days" },
+                { "type": "Label", "name": "PLAN_Record_DaysHint", "caption": "Recording planning data: with every calculation of the day plan, the EMS stores what it knew at that moment (prices, PV and load forecast, state of charge, planning settings) and what it decided. This makes it possible to check later whether other settings would have been better. Number = how many days are kept, 0 = off. The recording never influences planning or control. Completed days are stored in a media object below this instance." },
+                { "type": "Label", "name": "PLAN_RecordStatus", "caption": "" }
             ]
         },
         {

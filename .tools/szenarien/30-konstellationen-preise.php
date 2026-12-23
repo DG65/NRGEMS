@@ -49,14 +49,18 @@ check('Halten unter der Schwelle (36 ct)', call($ems, 'nightWindowSlot', [4, 0.3
 check('Referenz Ersatzpreis ohne Preisvergleichswert: kein Halten', call($ems, 'nightWindowSlot', [$slU, 0.12, 60.0, $nwU, array_merge($ctxU, ['replacePrice' => null])]) === null);
 // 0.97.4: "Was ist Neu" nur seit der zuletzt bestaetigten Version (SUITE.md NEWS_VERSIONS)
 $labels = function ($panel) { return $panel === null ? array() : array_values(array_filter(array_map(function ($i) { return $i['type'] === 'Label' ? $i['caption'] : null; }, $panel['items']))); };
+// Erwartung aus EMS_NEWS_VERSIONS abgeleitet, damit neue News-Eintraege den Pruefpunkt nicht veralten lassen
+$nv = array_keys(EMS_NEWS_VERSIONS); usort($nv, 'version_compare'); $nv = array_reverse($nv);
 attr('SeenNews', '0.97.3');
 $nb = call($ems, 'newsBanner');
-check('News: gesehen 0.97.3 -> nur 0.114.0 bis 0.97.4, neueste oben', $nb !== null && $nb['caption'] === '🆕 Neu bis Version 0.114.0' && count(array_filter($labels($nb), function ($c) { return strpos($c, 'Version ') === 0; })) === 15 && strpos($labels($nb)[0], 'Version 0.114.0') === 0, json_encode($labels($nb), JSON_UNESCAPED_UNICODE));
-attr('SeenNews', '0.113.0');
+$nvSoll = array_values(array_filter($nv, function ($v) { return version_compare($v, '0.97.3', '>'); }));
+$nvIst = array_values(array_map(function ($c) { return rtrim(substr($c, 8), ':'); }, array_filter($labels($nb), function ($c) { return strpos($c, 'Version ') === 0; })));
+check('News: gesehen 0.97.3 -> genau die neueren Versionen, neueste oben', $nb !== null && $nb['caption'] === '🆕 Neu bis Version ' . $nv[0] && count($nvSoll) > 10 && $nvIst === $nvSoll, json_encode([$nvIst, $nvSoll]));
+attr('SeenNews', $nv[1]);
 $nb = call($ems, 'newsBanner');
-check('News: gesehen 0.113.0 -> nur die Zeile von 0.114.0, ohne Versionsueberschrift', $nb !== null && count($labels($nb)) === 1 && strpos($labels($nb)[0], 'Version ') !== 0, json_encode($labels($nb), JSON_UNESCAPED_UNICODE));
-attr('SeenNews', '0.114.0-beta.1');
-check('News: gesehen 0.114.0-beta.1 (Beta-Zusatz) -> nichts Neues', call($ems, 'newsBanner') === null);
+check('News: vorletzte Version gesehen -> nur die Zeilen der neuesten, ohne Versionsueberschrift', $nb !== null && count($labels($nb)) === count(EMS_NEWS_VERSIONS[$nv[0]]) && strpos($labels($nb)[0], 'Version ') !== 0, json_encode($labels($nb), JSON_UNESCAPED_UNICODE));
+attr('SeenNews', $nv[0] . '-beta.1');
+check('News: neueste Version mit Beta-Zusatz gesehen -> nichts Neues', call($ems, 'newsBanner') === null);
 attr('SeenNews', '');
 $nb = call($ems, 'newsBanner');
 check('News: Neuinstallation (nichts gesehen) -> alles, inkl. Altblock', $nb !== null && count($labels($nb)) > 50);

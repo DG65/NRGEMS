@@ -2,6 +2,11 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.119.0 (2026-12-23)
+
+- Neu: Planungsdaten aufzeichnen (Bereich „📅 Planung“, ab Werk aus). Bei jeder Berechnung des Tagesplans speichert das EMS, was es in diesem Moment wusste (Preise, PV- und Lastprognose, Ladestand, Ladekurve, Planungseinstellungen) und was es entschieden hat. Damit lässt sich später prüfen, ob andere Einstellungen besser gewesen wären. Die Zahl legt fest, wie viele Tage aufbewahrt werden (0 = aus). Abgeschlossene Tage liegen in einem Medienobjekt unter der EMS-Instanz. Planung und Steuerung ändern sich nicht.
+- Neue Funktionen, rein lesend: `EMS_GetPlanRecordingDays` (aufgezeichnete Tage) und `EMS_GetPlanRecording` (ein Tag als JSON).
+
 ## 0.118.2 (2026-12-23)
 
 - Korrektur Akku-Optimierer bei GoodWe: „Akku halten“ läuft dort über die Batterie-Bereitschaft (Modus 8). Darin ruht der Akku ganz, ein PV-Überschuss wird eingespeist statt geladen (gemessen am 22.12.: Akku bei 85 % SOC in Ruhe, bis 2,6 kW Einspeisung). Der Plan rechnete beim Halten aber weiter mit Laden aus PV und bewertete Haltefenster mit Sonne zu günstig. Er rechnet jetzt wie das Gerät und plant bei erwartetem PV-Überschuss Automatik, damit der Akku die Sonne aufnimmt. Solis und die Fernsteuerung (Deye, SolaX u. a.) geben das Halten bei PV-Überschuss ohnehin frei; dort ändert sich nichts.

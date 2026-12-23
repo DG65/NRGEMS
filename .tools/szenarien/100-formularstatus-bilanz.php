@@ -222,7 +222,7 @@ $GLOBALS['ATTR'][EMS_IID]['FcLearn'] = json_encode([
   '2026-11-04' => ['pvFc' => 10, 'loadFc' => 30, 'pvAct' => 6, 'loadAct' => 36],
   '2026-11-07' => ['pvFc' => 10, 'loadFc' => 30]]);
 $f1 = call($ems, 'forecastFactors');
-check('Gelernt aus 3 Tagen: Last 105/90 = 1,167, PV-Faktor erst ab 7 Tagen (bleibt 1,0)', $f1['learned'] === true && abs($f1['pv'] - 1.0) < 0.001 && abs($f1['load'] - 1.167) < 0.001 && $f1['days'] === 3, json_encode($f1));
+check('Gelernt aus 3 Tagen: Last = Median(1,2/1,1/1,2) = 1,2 (0.115.2), PV-Faktor erst ab 7 Tagen (bleibt 1,0)', $f1['learned'] === true && abs($f1['pv'] - 1.0) < 0.001 && abs($f1['load'] - 1.2) < 0.001 && $f1['days'] === 3, json_encode($f1));
 $fl7 = [];
 for ($dd = 1; $dd <= 7; $dd++) { $fl7[sprintf('2026-10-%02d', $dd)] = ['pvFc' => 10, 'loadFc' => 30, 'pvAct' => 5, 'loadAct' => 30]; }
 $fcKeep = $GLOBALS['ATTR'][EMS_IID]['FcLearn'];

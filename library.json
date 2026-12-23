@@ -3,9 +3,9 @@
     "author": "DG65",
     "name": "NRG-Stack EMS",
     "url": "https://github.com/DG65/NRGEMS",
-    "version": "0.118.2",
-    "build": 300,
-    "date": 1798011392,
+    "version": "0.119.0",
+    "build": 301,
+    "date": 1798054579,
     "compatibility": {
         "version": "9.0"
     }

@@ -59,7 +59,7 @@ echo 'form.json: ' . count($formTexte) . " Formulartexte\n";
 // --- 2. PHP-Literale ---
 $literale = [];
 $nochDeutsch = 0;
-foreach (['module.php', 'FormLayout.php'] as $datei) {
+foreach (['module.php', 'FormLayout.php', 'PlanRecorder.php'] as $datei) {
     $tok = token_get_all((string)file_get_contents($root . '/EMS/' . $datei));
     $n = count($tok);
     for ($i = 0; $i < $n; $i++) {
