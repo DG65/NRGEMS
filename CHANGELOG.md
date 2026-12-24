@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.119.2 (2026-12-24)
+
+- Korrektur: Geplantes Netzladen pendelte am Ende im Minutentakt zwischen Laden und Automatik (Abbruch bei 98 %, der Akku versorgt das Haus und fällt auf 97 %, dann wieder Laden; gemessen 24.12. 19-mal in 1,5 Stunden). Nach dem Abbruch „praktisch voll“ bleibt das Laden jetzt für den Rest des Ladefensters aus. Es setzt nur wieder ein, wenn der Ladestand um mehr als 3 Prozentpunkte unter den Abbruchwert fällt. Manuelle Einträge sind nicht betroffen.
+
 ## 0.119.1 (2026-12-23)
 
 - Korrektur Planungsdaten aufzeichnen: Preis-, PV- und Lastkurve lagen in der Aufzeichnung abwechselnd für heute und morgen statt in zeitlicher Reihenfolge. Jeder Wert trug die richtige Viertelstunde, mit 0.119.0 aufgezeichnete Läufe bleiben nutzbar (Zuordnung über den Schlüssel). Planung und Steuerung unverändert.

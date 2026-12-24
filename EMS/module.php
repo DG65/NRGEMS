@@ -722,6 +722,7 @@ class EMS extends IPSModule
         $this->RegisterAttributeString('PriceSourceNote', '');      // Herkunft des aktuellen Preises ('' = unbekannt)
         $this->RegisterAttributeString('PriceEstimate', '');
         $this->RegisterAttributeInteger('LicenseSince', 0);         // Gewerbegrenze: erster Ueberschreitungszeitpunkt (nie zurueckgesetzt)        // '' = echte Preise; sonst Klartext, welcher Tag geschaetzt ist (Vorentladen gesperrt)
+        $this->RegisterAttributeFloat('NetChargeStopSoc', 0.0); // 0.119.2: SOC beim Abbruch "praktisch voll" im laufenden Ladefenster (0 = keine Sperre)
         $this->RegisterAttributeFloat('SocLastGood', 0.0);     // 0.118.2: letzter SOC ueber 0 (Aussetzer-Filter)
         $this->RegisterAttributeInteger('SocZeroSince', 0);    // 0.118.2: seit wann der SOC 0 meldet (0 = nicht)
         for ($i = 1; $i <= 2; $i++) {
@@ -6768,10 +6769,22 @@ class EMS extends IPSModule
         // 0.116.2 (Live 08.12.2026): der WR meldet den SOC in ganzen Prozent und bleibt gegen Ende lange auf 99 --
         // die alte Grenze 99,5 griff nie, der neu gerechnete Plan lud jede Viertelstunde 1 % (1,6 kW) eine Stunde lang nach.
         // Automatisch geplantes Netzladen endet daher ab 99 % oder wenn weniger als 1 kWh fehlt; manuelle Eintraege bleiben.
+        // 0.119.2 (Tagesauswertung 24.12.2026): ohne Schaltschwelle pendelte das Laden am Ende im Minutentakt (98 % Abbruch,
+        // Automatik entlaedt auf 97 %, wieder Laden; 19-mal 05:56-07:31). Nach dem Abbruch bleibt das Laden fuer den Rest des
+        // Ladefensters aus, ausser der SOC faellt um mehr als 3 Punkte unter den Abbruchwert. Ein Slot ohne Netzladen loest die Sperre.
+        if ($op !== EMS_OP_NET_CHARGE || !empty($slot['man'])) {
+            if ($this->ReadAttributeFloat('NetChargeStopSoc') > 0.0) { $this->WriteAttributeFloat('NetChargeStopSoc', 0.0); }
+        }
         if ($op === EMS_OP_NET_CHARGE && empty($slot['man'])) {
             $missingKwh = (100.0 - (float)$s['bat_soc']) / 100.0 * $this->batteryCapacityKwh();
             if ($s['bat_soc'] >= 99.0 || ($missingKwh > 0.0 && $missingKwh < 1.0)) {
+                if ($this->ReadAttributeFloat('NetChargeStopSoc') <= 0.0) { $this->WriteAttributeFloat('NetChargeStopSoc', (float)$s['bat_soc']); }
                 return null; // praktisch voll -- Plan-Annahme ueberholt
+            }
+            $stopSoc = $this->ReadAttributeFloat('NetChargeStopSoc');
+            if ($stopSoc > 0.0) {
+                if ((float)$s['bat_soc'] > $stopSoc - 3.0) { return null; } // Sperre bis Fensterende (Pendeln vermeiden)
+                $this->WriteAttributeFloat('NetChargeStopSoc', 0.0);       // deutlich gefallen: wieder laden
             }
         } elseif ($op === EMS_OP_NET_CHARGE && $s['bat_soc'] >= 99.5) {
             return null;
