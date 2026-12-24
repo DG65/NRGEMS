@@ -199,6 +199,7 @@ require_once __DIR__ . '/../libs/NRGLicense.php';
 require_once __DIR__ . '/FormLayout.php';
 require_once __DIR__ . '/Planner.php';
 require_once __DIR__ . '/PlanRecorder.php';
+require_once __DIR__ . '/PlanReview.php';
 require_once __DIR__ . '/Inverter.php';
 require_once __DIR__ . '/InverterGoodwe.php';
 require_once __DIR__ . '/InverterSolis.php';
@@ -212,6 +213,7 @@ class EMS extends IPSModule
 {
     use EMSFormLayout;
     use EMSPlanRecorder;
+    use EMSPlanReview;
     use EMSInverterKind;
     use EMSInverterGoodwe;
     use EMSInverterSolis;

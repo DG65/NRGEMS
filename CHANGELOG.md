@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.120.0 (2026-12-24)
+
+- Neue Funktion, rein lesend: `EMS_GetPlanReview` liefert einen aufgezeichneten Tag fertig aufbereitet: jede Planung mit Preisen, Prognosen, Entscheidungen und erwartetem Ladestand, dazu die Messwerte aus dem Archiv (Ladestand, Sonnenstrom, Hausverbrauch, Netzladen je Viertelstunde). Grundlage für den Rückblick im Dashboard. Planung und Steuerung ändern sich nicht.
+
 ## 0.119.3 (2026-12-24)
 
 - Korrektur: Kein ständiges Nachladen bei vollem Akku, jetzt auch im Tagesplan. Ab 98 % gilt der Akku als voll; automatisch geplantes Netzladen setzt erst wieder ein, wenn er auf 93 % gefallen ist. In der geplanten Ladeviertelstunde hält das EMS den Akku, statt in die Automatik zu wechseln, in der das Haus ihn wieder entlädt. Bei PV-Überschuss bleibt es bei der Automatik. Der Akku-Optimierer kauft die letzten Prozent nicht mehr in jeder Viertelstunde neu ein. Ersetzt die Sperre aus 0.119.2. Einträge von Hand laden wie bisher bis 99,5 %.

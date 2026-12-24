@@ -104,7 +104,8 @@ where the device is not claimed by another actor (`managedBy`).
 - **Other modules** (e.g. Dashboard) use the public functions, including `EMS_GetDayPlan`,
   `EMS_GetCurrentDecision`, `EMS_GetSelfBalance`, `EMS_GetManualPlan`/`EMS_SetManualPlan`,
   `EMS_GetWeekTargets`/`EMS_SetWeekTargets`, `EMS_GetBatteryCost`, `EMS_GetSpecialEvents`,
-  `EMS_GetGridImportOutlook`, `EMS_GetPlanRecordingDays`/`EMS_GetPlanRecording`.
+  `EMS_GetGridImportOutlook`, `EMS_GetPlanRecordingDays`/`EMS_GetPlanRecording`,
+  `EMS_GetPlanReview`.
 
 ## Key settings
 

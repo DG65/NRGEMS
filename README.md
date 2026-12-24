@@ -104,7 +104,8 @@ wo das Gerät dem EMS nicht von einem anderen Akteur entzogen ist (`managedBy`).
 - **Andere Module** (z. B. Dashboard) nutzen die öffentlichen Funktionen, u. a. `EMS_GetDayPlan`,
   `EMS_GetCurrentDecision`, `EMS_GetSelfBalance`, `EMS_GetManualPlan`/`EMS_SetManualPlan`,
   `EMS_GetWeekTargets`/`EMS_SetWeekTargets`, `EMS_GetBatteryCost`, `EMS_GetSpecialEvents`,
-  `EMS_GetGridImportOutlook`, `EMS_GetPlanRecordingDays`/`EMS_GetPlanRecording`.
+  `EMS_GetGridImportOutlook`, `EMS_GetPlanRecordingDays`/`EMS_GetPlanRecording`,
+  `EMS_GetPlanReview`.
 
 ## Wichtige Einstellungen
 

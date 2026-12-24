@@ -168,6 +168,25 @@ final class EMS_Planner
     }
 
     /**
+     * Ladestand-Verlauf zu bereits getroffenen Entscheidungen ('auto'|'hold'|'charge' je Slot ab $fromSlot), ohne neu zu optimieren.
+     * Gleiche Physik und Sonderfaelle wie optimizeBattery(); fuer den Rueckblick (PlanReview.php), der viele Laeufe eines Tages zeigt.
+     * @return array<int,float> Slot => SOC danach
+     */
+    public function replay(array $acts, array $pv, array $load, int $fromSlot, float $soc, array $ctx, array $forced = array()): array
+    {
+        if ($soc < (float)$ctx['socMin'] + (float)$ctx['socReserve']) { $ctx['socReserve'] = max((float)$ctx['socMin'], $soc) - (float)$ctx['socMin']; }
+        $ctx['etaAc'] = $this->etaAc; $ctx['etaPv'] = $this->etaPv;
+        $ctxHand = $ctx; unset($ctxHand['gridCeil']);
+        $out = array();
+        foreach (array_values($acts) as $k => $act) {
+            $i = $fromSlot + $k;
+            $soc = $this->batteryStep($soc, (float)($pv[$i] ?? 0.0), (float)($load[$i] ?? $ctx['avgHouseW'] ?? 0.0), $act, isset($forced[$i]) ? $ctxHand : $ctx)[0];
+            $out[$i] = round($soc, 1);
+        }
+        return $out;
+    }
+
+    /**
      * Schaetzpreise am Niveau des letzten bekannten Tages ausrichten (0.105.3, Befund Paul 17.11.2026): Das Mittel der letzten
      * vier gleichartigen Tage lag 5,4 ct ueber den echten Preisen von morgen; der Optimierer hielt deshalb den 114-kWh-Akku
      * den ganzen Tag voll fuer einen vermeintlich teuren Folgetag. Verschiebung = mittlere Abweichung echter Preis minus
