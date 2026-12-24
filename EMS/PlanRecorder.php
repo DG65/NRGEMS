@@ -17,7 +17,7 @@ declare(strict_types=1);
 trait EMSPlanRecorder
 {
     /** Kontextwerte, die sich im Tagesverlauf aendern: stehen je Lauf, damit der Block X stabil bleibt und nur einmal gespeichert wird. */
-    private static $planRecVarying = array('chargeKw', 'dischargeKw', 'thCharge', 'thDischarge', 'replacePrice', 'nightDone', 'socTargetDay', 'avgHouseW');
+    private static $planRecVarying = array('chargeKw', 'dischargeKw', 'thCharge', 'thDischarge', 'replacePrice', 'nightDone', 'gridCeil', 'socTargetDay', 'avgHouseW');
 
     /** Haengt einen Planungslauf an den Tag an (rein, Pruefstand). Kurven und Einstellungen werden nach Inhalt nur einmal abgelegt. */
     private static function planRecAppend(array $day, array $run, array $blobs): array

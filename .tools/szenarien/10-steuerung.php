@@ -46,7 +46,7 @@ $d = call($ems, 'optimize', [state()]);
 check('op=Entladen aus dem Tagesplan => enable=true (aktiver Sollwert braucht Heartbeat)', $d['op_mode'] === EMS_OP_DISCHARGE && $d['gw_enable'] === true && (int)$d['gw_power_w'] === 5000, fmt($d));
 dayPlanAll(EMS_OP_NET_CHARGE, GW_MODE_AC_IMPORT, 8000);
 $d = call($ems, 'optimize', [state(['bat_soc' => 99.8])]);
-check('Plan-Sicherheitsnetz: Netzladen bei vollem Akku wird verworfen => native Automatik', isNativeAuto($d), fmt($d));
+check('Plan-Sicherheitsnetz: Netzladen bei vollem Akku wird verworfen => Akku halten (seit 0.119.3, vorher Automatik)', $d['op_mode'] === EMS_OP_HOLD && $d['gw_mode'] === GW_MODE_STANDBY && (int)$d['gw_power_w'] === 0, fmt($d));
 dayPlanAll(EMS_OP_EXPORT, GW_MODE_AC_EXPORT, 3000);
 $socMin = $ems->ReadPropertyInteger('BAT_SOC_Min') + $ems->ReadPropertyInteger('BAT_SOC_Reserve_Backup');
 $d = call($ems, 'optimize', [state(['bat_soc' => $socMin])]);

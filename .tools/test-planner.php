@@ -20,6 +20,18 @@ $p = new EMS_Planner($eta, min(1.0, 0.91 / $eta));
 $ctx = ['capKwh' => 10.0, 'chargeKw' => 4.0, 'dischargeKw' => 4.0, 'maxW' => 20000.0, 'socMin' => 10.0, 'socReserve' => 0.0,
         'chargeCurve' => [], 'avgHouseW' => 500.0, 'feedTariff' => 0.08, 'cycleCost' => 0.0];
 
+echo "Voller Akku: kein staendiges Nachladen (0.119.3)\n";
+ok('Hysterese: 98 voll, 94 bleibt voll, 93 nicht mehr, 97 ohne Vorgeschichte nicht voll', EMS_Planner::isFull(98.0, false) && EMS_Planner::isFull(94.0, true) && !EMS_Planner::isFull(93.0, true) && !EMS_Planner::isFull(97.0, false));
+$vP = array_merge(array_fill(0, 8, 0.10), array_fill(0, 40, 0.40)); $vN = array_fill(0, 48, 0.0); $vL = array_fill(0, 48, 1500.0);
+$vA = function (float $soc, bool $full, array $forced = []) use ($p, $ctx, $vP, $vN, $vL): string {
+    return implode('', array_map(function ($o) { return $o['act'][0]; }, $p->optimizeBattery($vP, $vN, $vL, 0, $soc, array_merge($ctx, $full ? ['gridCeil' => $soc] : []), $forced)));
+};
+ok('Gegenprobe: 97 % ohne Kennzeichen plant Netzladen', strpos($vA(97.0, false), 'c') !== false, $vA(97.0, false));
+ok('War voll, 97 %: kein Netzladen, in der guenstigen Zeit halten', strpos($vA(97.0, true), 'c') === false && substr($vA(97.0, true), 0, 8) === 'hhhhhhhh', $vA(97.0, true));
+$vB = $p->batteryStep(95.0, 0.0, 500.0, 'charge', array_merge($ctx, ['gridCeil' => 97.0]));
+ok('Obergrenze 97 %: Netzladen fuellt nur bis dahin', abs($vB[0] - 97.0) < 1e-9, json_encode($vB));
+ok('Eintrag von Hand laedt auch bei vollem Akku', $vA(97.0, true, [2 => 'charge'])[2] === 'c');
+
 echo "Akku-Physik einer Viertelstunde\n";
 $b = $p->batteryStep(50.0, 0.0, 2000.0, 'auto', $ctx);
 ok('Automatik, 2 kW Last, kein PV: 0,5 kWh ans Haus, kein Netz', abs($b[4] - 0.5) < 1e-9 && abs($b[1]) < 1e-9, json_encode($b));

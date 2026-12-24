@@ -2,6 +2,11 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.119.3 (2026-12-24)
+
+- Korrektur: Kein ständiges Nachladen bei vollem Akku, jetzt auch im Tagesplan. Ab 98 % gilt der Akku als voll; automatisch geplantes Netzladen setzt erst wieder ein, wenn er auf 93 % gefallen ist. In der geplanten Ladeviertelstunde hält das EMS den Akku, statt in die Automatik zu wechseln, in der das Haus ihn wieder entlädt. Bei PV-Überschuss bleibt es bei der Automatik. Der Akku-Optimierer kauft die letzten Prozent nicht mehr in jeder Viertelstunde neu ein. Ersetzt die Sperre aus 0.119.2. Einträge von Hand laden wie bisher bis 99,5 %.
+- Korrektur: Kleine Akkus werden wieder voll geladen. Bisher endete geplantes Netzladen, sobald weniger als 1 kWh fehlte, bei 10 kWh also schon bei 91 %, bei 5 kWh bei 81 %. Die Grenze gilt jetzt in Prozent und damit für jede Akkugröße gleich.
+
 ## 0.119.2 (2026-12-24)
 
 - Korrektur: Geplantes Netzladen pendelte am Ende im Minutentakt zwischen Laden und Automatik (Abbruch bei 98 %, der Akku versorgt das Haus und fällt auf 97 %, dann wieder Laden; gemessen 24.12. 19-mal in 1,5 Stunden). Nach dem Abbruch „praktisch voll“ bleibt das Laden jetzt für den Rest des Ladefensters aus. Es setzt nur wieder ein, wenn der Ladestand um mehr als 3 Prozentpunkte unter den Abbruchwert fällt. Manuelle Einträge sind nicht betroffen.

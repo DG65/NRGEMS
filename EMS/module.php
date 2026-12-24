@@ -722,7 +722,6 @@ class EMS extends IPSModule
         $this->RegisterAttributeString('PriceSourceNote', '');      // Herkunft des aktuellen Preises ('' = unbekannt)
         $this->RegisterAttributeString('PriceEstimate', '');
         $this->RegisterAttributeInteger('LicenseSince', 0);         // Gewerbegrenze: erster Ueberschreitungszeitpunkt (nie zurueckgesetzt)        // '' = echte Preise; sonst Klartext, welcher Tag geschaetzt ist (Vorentladen gesperrt)
-        $this->RegisterAttributeFloat('NetChargeStopSoc', 0.0); // 0.119.2: SOC beim Abbruch "praktisch voll" im laufenden Ladefenster (0 = keine Sperre)
         $this->RegisterAttributeFloat('SocLastGood', 0.0);     // 0.118.2: letzter SOC ueber 0 (Aussetzer-Filter)
         $this->RegisterAttributeInteger('SocZeroSince', 0);    // 0.118.2: seit wann der SOC 0 meldet (0 = nicht)
         for ($i = 1; $i <= 2; $i++) {
@@ -769,6 +768,7 @@ class EMS extends IPSModule
         $this->RegisterAttributeInteger('SolisRestoreTarget', -1);   // Speicherbetrieb, der nach dem Freigeben erwartet wird (Rücklesen)
         $this->RegisterAttributeString('ChargeObsCurve',   '{}'); // real beobachtete Ladeleistung (Spitzenwert) je SOC-Stufe {stufe: [kW, Zeitstempel]}
         $this->RegisterAttributeString('NightTargetDay',   '');   // Datum (Y-m-d), an dem das Nachtziel im Nachtfenster erreicht wurde (kein Neustart des Netzladens bei kleinem Rueckgang)
+        $this->RegisterAttributeBoolean('BatFull', false);        // Akku war voll und liegt noch ueber der Nachladegrenze (EMS_Planner::isFull)
         $this->RegisterAttributeString('ChargeLimitCurve', '{}'); // gelernte BMS-Ladegrenze je SOC-Stufe {stufe: [kW, Zeitstempel]}
         $this->RegisterAttributeString('NoControlReason', ''); // leer = EMS kann schreiben; sonst Grund, warum es nur beobachtet
         $this->RegisterAttributeInteger('ChargeNoEffectSince', 0);
@@ -6093,6 +6093,7 @@ class EMS extends IPSModule
             'nightDone' => ($this->ReadAttributeString('NightTargetDay') === date('Y-m-d') && (int)date('G') < $this->nightWindowEndHour()),
             'replacePrice' => $this->replacementPriceEur(array_merge(array_values($prices), array_values($tomorrowPrices)), $nowSlot),
         );
+        if (EMS_Planner::isFull($soc, $this->ReadAttributeBoolean('BatFull'))) { $ctx['gridCeil'] = $soc; } // voller Akku: nicht die letzten Prozent nachkaufen
 
         // Restwert (Beta): Preise und Bedarf minus PV je Viertelstunde fuer heute + morgen (0-191)
         if ($this->ReadPropertyBoolean('PLAN_Restwert_Aktiv')) {
@@ -6749,6 +6750,15 @@ class EMS extends IPSModule
             'price' => $price, 'soc' => round($soc2, 1), 'pd' => 1), 'soc' => $soc2);
     }
 
+    /** Merkt sich, ob der Akku voll war (Hysterese in EMS_Planner::isFull). Schreibt nur bei einem Wechsel. */
+    private function updateBatFull(float $soc): bool
+    {
+        $was = $this->ReadAttributeBoolean('BatFull');
+        $full = EMS_Planner::isFull($soc, $was);
+        if ($full !== $was) { $this->WriteAttributeBoolean('BatFull', $full); }
+        return $full;
+    }
+
     private function applyPlanSlot($s)
     {
         $plan = $this->loadDayPlan();
@@ -6766,25 +6776,18 @@ class EMS extends IPSModule
         if (in_array($op, array(EMS_OP_DISCHARGE, EMS_OP_EXPORT, EMS_OP_HOLD), true) && $s['bat_soc'] <= ($socMin + $socReserve)) {
             return null; // Plan wollte entladen/exportieren, SOC ist aber schon an der Reserve
         }
-        // 0.116.2 (Live 08.12.2026): der WR meldet den SOC in ganzen Prozent und bleibt gegen Ende lange auf 99 --
-        // die alte Grenze 99,5 griff nie, der neu gerechnete Plan lud jede Viertelstunde 1 % (1,6 kW) eine Stunde lang nach.
-        // Automatisch geplantes Netzladen endet daher ab 99 % oder wenn weniger als 1 kWh fehlt; manuelle Eintraege bleiben.
-        // 0.119.2 (Tagesauswertung 24.12.2026): ohne Schaltschwelle pendelte das Laden am Ende im Minutentakt (98 % Abbruch,
-        // Automatik entlaedt auf 97 %, wieder Laden; 19-mal 05:56-07:31). Nach dem Abbruch bleibt das Laden fuer den Rest des
-        // Ladefensters aus, ausser der SOC faellt um mehr als 3 Punkte unter den Abbruchwert. Ein Slot ohne Netzladen loest die Sperre.
-        if ($op !== EMS_OP_NET_CHARGE || !empty($slot['man'])) {
-            if ($this->ReadAttributeFloat('NetChargeStopSoc') > 0.0) { $this->WriteAttributeFloat('NetChargeStopSoc', 0.0); }
-        }
+        // 0.119.3 (Messung 24.12.2026): Die Grenze aus 0.116.2 (99 % oder weniger als 1 kWh bis voll) lag bei 40 kWh genau zwischen
+        // 97 und 98 %. Bei 98 % ging es in die Automatik, das Haus zog den Akku auf 97 %, dann wieder Netzladen: bis zu 41 kurze
+        // Ladephasen je Nacht. Bei 5 kWh endete das Laden dagegen schon bei 81 %. Jetzt gilt der Akku ab FULL_SOC als voll, geladen
+        // wird automatisch erst wieder ab REFILL_SOC, und in der geplanten Ladeviertelstunde wird gehalten statt entladen.
+        // Ersetzt die Sperre aus 0.119.2 (nur bis Fensterende, ohne Halten, ohne Planer).
+        // Ausnahmen: PV-Ueberschuss (die Automatik nimmt ihn auf) und Grid Rewards (eigener Zweig). Manuelle Eintraege bleiben.
         if ($op === EMS_OP_NET_CHARGE && empty($slot['man'])) {
-            $missingKwh = (100.0 - (float)$s['bat_soc']) / 100.0 * $this->batteryCapacityKwh();
-            if ($s['bat_soc'] >= 99.0 || ($missingKwh > 0.0 && $missingKwh < 1.0)) {
-                if ($this->ReadAttributeFloat('NetChargeStopSoc') <= 0.0) { $this->WriteAttributeFloat('NetChargeStopSoc', (float)$s['bat_soc']); }
-                return null; // praktisch voll -- Plan-Annahme ueberholt
-            }
-            $stopSoc = $this->ReadAttributeFloat('NetChargeStopSoc');
-            if ($stopSoc > 0.0) {
-                if ((float)$s['bat_soc'] > $stopSoc - 3.0) { return null; } // Sperre bis Fensterende (Pendeln vermeiden)
-                $this->WriteAttributeFloat('NetChargeStopSoc', 0.0);       // deutlich gefallen: wieder laden
+            if ($this->updateBatFull((float)$s['bat_soc'])) {
+                if (!empty($s['grid_rewards']) || (float)$s['pv_total_w'] - (float)$s['house_pow_w'] > 200.0) { return null; }
+                $op = EMS_OP_HOLD;
+                $slot = array_merge($slot, array('gw' => GW_MODE_STANDBY, 'power' => 0,
+                    'reason' => sprintf($this->t('battery is full (%.0f %%), hold instead of grid charging'), (float)$s['bat_soc'])));
             }
         } elseif ($op === EMS_OP_NET_CHARGE && $s['bat_soc'] >= 99.5) {
             return null;
@@ -8142,6 +8145,8 @@ class EMS extends IPSModule
                 $this->emsLog(EMS_LOG_VERBOSE, 'Batteriesteuerung ausgesetzt: ' . $s['bat_unavailable']);
             }
         }
+
+        if ($s['bat_active']) { $this->updateBatFull((float)$s['bat_soc']); }
 
         // BMS-Ladegrenze je SOC lernen (nur bei aktueller Batterie und wenn das BMS sie meldet)
         if ($s['bat_active'] && $fromIhub) {

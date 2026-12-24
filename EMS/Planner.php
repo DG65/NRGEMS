@@ -10,6 +10,11 @@ declare(strict_types=1);
  */
 final class EMS_Planner
 {
+    /** Ab diesem Ladestand (%) gilt der Akku als voll. Darueber bleiben viele Wechselrichter mit ganzzahligem Ladestand stehen. */
+    public const FULL_SOC = 98.0;
+    /** War der Akku voll, wird automatisch erst ab diesem Ladestand (%) wieder aus dem Netz geladen. */
+    public const REFILL_SOC = 93.0;
+
     /** @var float Wirkungsgrad je AC-Wandlung (Netz -> Akku, Akku -> Haus) */
     private $etaAc;
     /** @var float Wirkungsgrad PV -> Akku (DC/DC) */
@@ -19,6 +24,12 @@ final class EMS_Planner
     {
         $this->etaAc = $etaAc;
         $this->etaPv = $etaPv;
+    }
+
+    /** Gilt der Akku als voll? $was = bisheriger Zustand; zwischen REFILL_SOC und FULL_SOC bleibt er bestehen. */
+    public static function isFull(float $soc, bool $was): bool
+    {
+        return $soc >= self::FULL_SOC || ($was && $soc > self::REFILL_SOC);
     }
 
     /** Ladeleistung (kW) bei diesem SOC: linear zwischen den gelernten Stufenmitten, sonst der feste Wert des Kontexts. */
@@ -77,6 +88,10 @@ final class EMS_Planner
             }
             $imp += $d;
         }
+        // 0.119.3 (Messung 24.12.2026): Der gemeldete Ladestand bleibt bei 97-98 % stehen, der Optimierer plante deshalb jede
+        // Viertelstunde die fehlenden 2 % neu. War der Akku voll, setzt das Modul gridCeil = aktueller Ladestand; aus dem Netz wird
+        // hoechstens bis dahin aufgefuellt. Eine Sperre erst ab REFILL_SOC haette absichtliches Entladen zum Nachladen belohnt.
+        if ($act === 'charge' && isset($ctx['gridCeil'])) { $room = max(0.0, min($room, ((float)$ctx['gridCeil'] - $soc) / 100.0 * $cap)); }
         if ($act === 'charge' && $room > 0.0) {
             $in = min(min($chgKw * 1000.0, (float)$ctx['maxW']) / 1000.0 * 0.25, $room / $etaAc);
             $soc += $in * $etaAc / $cap * 100.0; $imp += $in;
@@ -117,8 +132,9 @@ final class EMS_Planner
         // 0.113.0 Netzsignal: Aufschlag (EUR/kWh) NUR auf Netzbezug je Slot (Rot teurer, Supergruen billiger). PV und Einspeisung
         // bleiben unberuehrt -- Lehre aus der entfernten "Gruensten Ladezeit" (0.53.0), die PV drosselte.
         $sig = (array)($ctx['gridSig'] ?? array());
-        $sim = function (int $i, float $s, string $act) use ($prices, $pv, $load, $ctx, $feed, $cyc, $sig): array {
-            $b = $this->batteryStep($s, (float)($pv[$i] ?? 0.0), (float)($load[$i] ?? $ctx['avgHouseW']), $act, $ctx);
+        $ctxHand = $ctx; unset($ctxHand['gridCeil']); // Eintraege von Hand laden ohne die Obergrenze bei vollem Akku
+        $sim = function (int $i, float $s, string $act) use ($prices, $pv, $load, $ctx, $ctxHand, $forced, $feed, $cyc, $sig): array {
+            $b = $this->batteryStep($s, (float)($pv[$i] ?? 0.0), (float)($load[$i] ?? $ctx['avgHouseW']), $act, isset($forced[$i]) ? $ctxHand : $ctx);
             return array($b[0], $b[1] * ((float)$prices[$i] + (float)($sig[$i] ?? 0.0)) - $b[2] * $feed + $b[5] * $cyc);
         };
         $interp = function (array $V, float $s) use ($step, $ns): float {
