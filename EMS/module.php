@@ -7207,6 +7207,10 @@ class EMS extends IPSModule
             if ((int)$xid > 0 && @AC_GetLoggingStatus($archive, (int)$xid)) { list($xs) = $series((int)$xid, 10 * $plausW); for ($k = 0; $k < $n; $k++) { $pv[$k] += $xs[$k]; } }
         }
         if (max($m1, $m2, $m3) > 8) { return array('error' => $this->t('Too many gaps in the archive (more than 2 hours).')); }
+        // 0.120.1: PV-Messung unplausibel (Live-Fund 25./26.12.2026: Wechselrichter meldete PV 0, waehrend der Akku lud und
+        // eingespeist wurde). Erkennbar an negativer Hauslast PV + Akku - Netz; solche Tage verfaelschen Bilanz und Lernen.
+        $pvBad = 0;
+        for ($k = 0; $k < $n; $k++) { if ((float)$pv[$k] + (float)$bat[$k] - (float)$grid[$k] < -300.0) { $pvBad++; } }
         $log = array_reverse((array)@AC_GetLoggedValues($archive, $priceId, $day0 - 86400, $day1, 0));
         $price = array(); $j = 0; $cur = null;
         for ($k = 0; $k < $n; $k++) {
@@ -7230,6 +7234,7 @@ class EMS extends IPSModule
         $reward = $this->gridRewardEarnedEur($archive, $day0, $day1);
         if ($reward !== null) { $res['reward'] = $reward; }
         if ($spikes > 0) { $res['spikes'] = $spikes; }
+        if ($pvBad >= 4) { $res['pvSuspect'] = $pvBad; }
         // 0.115.2: Ladeenergie der Wallboxen; die Lastprognose (LFC) enthaelt kein Autoladen, das Lernen zieht sie deshalb ab.
         $wb = 0.0;
         if ($this->ReadPropertyBoolean('WB_Active')) {
@@ -7282,7 +7287,9 @@ class EMS extends IPSModule
             if (isset($hist[$key])) { continue; }
             $prev = $hist[date('Y-m-d', strtotime("today -" . ($d + 1) . " days"))] ?? null;
             $hist[$key] = $this->selfBalanceDay($day0, isset($prev['endSocAuto']) ? (float)$prev['endSocAuto'] : null);
-            if (isset($hist[$key]['pv'])) { $this->forecastLearnActual($key, (float)$hist[$key]['pv'], max(0.0, (float)$hist[$key]['load'] - (float)($hist[$key]['wbKwh'] ?? 0))); }
+            if (!empty($hist[$key]['pvSuspect'])) {
+                $this->emsLog('BASIC', sprintf('Selbstbilanz %s: PV-Messung unplausibel (%d Viertelstunden mit negativer Hauslast), Tag zaehlt nicht in Bilanz und Prognosekorrektur.', $key, (int)$hist[$key]['pvSuspect']));
+            } elseif (isset($hist[$key]['pv'])) { $this->forecastLearnActual($key, (float)$hist[$key]['pv'], max(0.0, (float)$hist[$key]['load'] - (float)($hist[$key]['wbKwh'] ?? 0))); }
             $done++;
         }
         if ($done === 0) { return; }
@@ -7312,7 +7319,7 @@ class EMS extends IPSModule
         $out = null; $n = 0;
         foreach ($hist as $r) {
             if ($n >= $days) { break; }
-            if (!isset($r['cat'])) { continue; }
+            if (!isset($r['cat']) || !empty($r['pvSuspect'])) { continue; }
             $n++;
             foreach ($r['cat'] as $k => $v) { $out[$k] = ($out[$k] ?? 0.0) + (float)$v; }
         }
@@ -7324,7 +7331,7 @@ class EMS extends IPSModule
         $out = array('ist' => 0.0, 'auto' => 0.0, 'days' => 0, 'fair' => 0.0, 'fairDays' => 0, 'reward' => 0.0);
         foreach ($hist as $date => $r) {
             if ($out['days'] >= $days) { break; }
-            if (!isset($r['ist'])) { continue; }
+            if (!isset($r['ist']) || !empty($r['pvSuspect'])) { continue; }
             $out['ist'] += $r['ist']; $out['auto'] += $r['auto']; $out['days']++;
             if (isset($r['fair'])) { $out['fair'] += $r['fair']; $out['fairDays']++; }
             if (isset($r['reward'])) { $out['reward'] += $r['reward']; }
@@ -7428,6 +7435,7 @@ class EMS extends IPSModule
                 ? sprintf($this->t('%s: with EMS %.2f €, automatic mode %.2f €, result %+.2f € incl. battery energy, import %.1f kWh, feed-in %.1f kWh%s'), date($this->t('M j'), strtotime($date)), $r['ist'], $r['auto'], $r['fair'] ?? ($r['auto'] - $r['ist']), $r['imp'], $r['exp'],
                     !empty($r['reward']) ? sprintf(', Grid Rewards %.2f €', $r['reward']) : '')
                 : sprintf($this->t('%s: cannot be evaluated – %s'), date($this->t('M j'), strtotime($date)), $r['error'] ?? '?'));
+            if (!empty($r['pvSuspect'])) { $items[] = array('type' => 'Label', 'caption' => '      ' . sprintf($this->t('⚠️ PV measurement implausible (%d quarter hours with negative house load), this day is not counted in the balance and the forecast correction.'), (int)$r['pvSuspect'])); }
             if (isset($r['cat'])) { $items[] = array('type' => 'Label', 'caption' => '      ' . $this->selfBalanceCatText($r['cat'])); }
         }
         $f = $this->forecastFactors();

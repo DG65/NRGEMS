@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.120.1 (2026-12-26)
+
+- Neu: Unplausible PV-Messung wird in der Tagesbilanz erkannt. Zeigt die Messung über mindestens eine Stunde einen negativen Hausverbrauch (Akku lädt oder es wird eingespeist, obwohl die PV-Leistung fehlt), zählt der Tag nicht mehr in die 30-Tage-Bilanz und nicht in die gelernte Prognosekorrektur. Im Bereich „📊 EMS-Bilanz“ steht ein Hinweis beim Tag, im Meldungsprotokoll ein Eintrag. Anlass: Ein Wechselrichter meldete über fast einen Tag PV 0. Fällt die PV-Messung aus, während der Akku das Haus versorgt, bleibt das ohne zweite Messquelle unerkannt.
+
 ## 0.120.0 (2026-12-24)
 
 - Neue Funktion, rein lesend: `EMS_GetPlanReview` liefert einen aufgezeichneten Tag fertig aufbereitet: jede Planung mit Preisen, Prognosen, Entscheidungen und erwartetem Ladestand, dazu die Messwerte aus dem Archiv (Ladestand, Sonnenstrom, Hausverbrauch, Netzladen je Viertelstunde). Grundlage für den Rückblick im Dashboard. Planung und Steuerung ändern sich nicht.

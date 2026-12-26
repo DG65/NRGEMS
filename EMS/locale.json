@@ -1231,7 +1231,8 @@
             "🆕 Show news again": "🆕 Neuigkeiten erneut anzeigen",
             "✔ Capacity is correct (also for exactly 10 kWh)": "✔ Kapazität stimmt (auch bei genau 10 kWh)",
             "this inverter cannot discharge on command, it discharges into the house by itself (automatic mode)": "Dieser Wechselrichter kann nicht auf Befehl entladen, er entlädt von selbst ins Haus (Automatik)",
-            "NEW: Inverters that can charge and hold but not discharge on command (e.g. three-phase Deye via time windows, InverterHub 0.99.0) are left in automatic mode instead of being asked to discharge.": "NEU: Wechselrichter, die laden und halten, aber nicht auf Befehl entladen können (z. B. dreiphasige Deye über Zeitfenster, InverterHub 0.99.0), bleiben in Automatik, statt ein Entladen angefordert zu bekommen."
+            "NEW: Inverters that can charge and hold but not discharge on command (e.g. three-phase Deye via time windows, InverterHub 0.99.0) are left in automatic mode instead of being asked to discharge.": "NEU: Wechselrichter, die laden und halten, aber nicht auf Befehl entladen können (z. B. dreiphasige Deye über Zeitfenster, InverterHub 0.99.0), bleiben in Automatik, statt ein Entladen angefordert zu bekommen.",
+            "⚠️ PV measurement implausible (%d quarter hours with negative house load), this day is not counted in the balance and the forecast correction.": "⚠️ PV-Messung unplausibel (%d Viertelstunden mit negativer Hauslast), dieser Tag zählt nicht in Bilanz und Prognosekorrektur."
         }
     }
 }
