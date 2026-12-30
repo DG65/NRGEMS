@@ -295,7 +295,9 @@ trait EMSBerater
         if (!is_array($curve) || count($curve) < 80) { return; }
         $spot = array();
         $energieDa = false;
-        foreach ($curve as $e) { if (isset($e['tibberEnergy']) && $e['tibberEnergy'] !== null) { $energieDa = true; break; } }
+        // Energieanteil netto: neutrales Feld energyNet (GetPriceCurve ab 1.3, auch für andere Anbieter), sonst tibberEnergy
+        $feld = function (array $e) { return isset($e['energyNet']) && $e['energyNet'] !== null ? $e['energyNet'] : ($e['tibberEnergy'] ?? null); };
+        foreach ($curve as $e) { if (is_array($e) && $feld($e) !== null) { $energieDa = true; break; } }
         if (!$energieDa) {
             foreach ($this->getSpotCurveLive() as $e) {
                 if (($e['quelle'] ?? '') === 'tibber-rueckgerechnet') { return; } // aus der Konfiguration gebaut, kein Vergleich
@@ -307,7 +309,7 @@ trait EMSBerater
         foreach ($curve as $e) {
             if (!is_array($e) || !isset($e['start'], $e['price']) || $e['price'] === null) { continue; }
             $ts = (int)$e['start'];
-            $ref = $energieDa ? ($e['tibberEnergy'] ?? null) : ($spot[$ts] ?? null);
+            $ref = $energieDa ? $feld($e) : ($spot[$ts] ?? null);
             if ($ref === null) { continue; }
             $tage[date('Y-m-d', $ts)][] = array((int)date('G', $ts) * 4 + intdiv((int)date('i', $ts), 15), (float)$ref, (float)$e['price'], isset($e['vat']) && is_numeric($e['vat']) ? (float)$e['vat'] : null);
         }
@@ -320,7 +322,7 @@ trait EMSBerater
         unset($alt['_quelle'], $alt['_ts']);
         ksort($alt);
         $alt = array_slice($alt, -10, null, true);
-        $alt['_quelle'] = $energieDa ? 'tibberEnergy' : 'spot';
+        $alt['_quelle'] = $energieDa ? 'energy' : 'spot';
         $alt['_ts'] = time();
         $this->WriteAttributeString('BeraterM3', json_encode($alt));
     }
