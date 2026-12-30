@@ -71,6 +71,9 @@ Priorität: **Gesetz/Netzbetreiber > Vermarkter (Grid Rewards) > EMS-Optimierung
 2. Instanz „EMS“ anlegen
 3. Formular von oben nach unten durchgehen. Partner-Module werden automatisch gefunden; die
    **Konfigurationsprüfung** zeigt, was fehlt.
+4. Unsicher, welche Module du brauchst? Der **🧭 Einrichtungsberater** schaut in den Objektbaum (nur lesend), fragt
+   nach Tarif, netzdienlichen Angeboten, §14a, Auto und Wärmepumpe und zeigt, welche NRG-Stack-Module am meisten
+   bringen. Der Assistent braucht Symcon 9.1 oder neuer.
 
 ## Sicherer Start
 

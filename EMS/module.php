@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.121.0' => array('NEW: Setup advisor (Symcon 9.1 or newer). Under "🧭 Setup advisor" the EMS shows which NRG-Stack modules are present and which would bring the most. An assistant asks about what the object tree does not show – tariff, offers such as Tibber Grid Rewards or bidirectional charging, §14a, car, heat pump – and explains each question. It only reads and installs nothing.'),
     '0.119.0' => array('NEW: Record planning data. Under "📅 Planning" you can set for how many days the EMS keeps what it knew at each calculation of the day plan (prices, forecasts, state of charge, settings) and what it decided. This makes it possible to check later whether other settings would have been better. Off by default; planning and control do not change.'),
     '0.118.0' => array('NEW: Inverters that can charge and hold but not discharge on command (e.g. three-phase Deye via time windows, InverterHub 0.99.0) are left in automatic mode instead of being asked to discharge.'),
     '0.117.0' => array('NEW: Button "Capacity is correct" in the battery section. It confirms the entered capacity, so the warning about the default value also disappears for batteries with exactly 10 kWh.', 'NEW: Button "Show news again" under "Documentation & help". It shows the news of the last three versions again, even after they were hidden.'),
@@ -208,6 +209,7 @@ require_once __DIR__ . '/Partners.php';
 require_once __DIR__ . '/Wallbox.php';
 require_once __DIR__ . '/WallboxSources.php';
 require_once __DIR__ . '/Vehicle.php';
+require_once __DIR__ . '/Berater.php';
 
 class EMS extends IPSModule
 {
@@ -222,6 +224,7 @@ class EMS extends IPSModule
     use EMSWallbox;
     use EMSWallboxSources;
     use EMSVehicle;
+    use EMSBerater;
 
     /** Merkliste fuer Translate() (SUITE.md Stolperstein 24): je Text hoechstens ein Translate()-Aufruf je Prozess, nie locale.json selbst lesen. */
     private static $emsTextMemo = array();
@@ -717,7 +720,9 @@ class EMS extends IPSModule
         $this->RegisterAttributeInteger('PhaseGuardSince', 0);   // erster Eingriff der laufenden Episode (Push nur einmal)
         $this->RegisterAttributeInteger('NoControlLoggedAt', 0);
         $this->RegisterAttributeBoolean('EverActive', false);       // war EMS auf dieser Instanz schon einmal aktiv?
-        $this->RegisterAttributeBoolean('DryRunAuto', false);       // Einfuehrungs-Trockenlauf nach der ersten Aktivierung (bis "Jetzt live schalten")
+        $this->RegisterAttributeBoolean('DryRunAuto', false);
+        $this->RegisterAttributeString('BeraterAntworten', '{}');   // Einrichtungsberater: gespeicherte Antworten (0.121.0)
+        $this->RegisterAttributeString('BeraterEntwurf', '{}');     // ... Zwischenstand waehrend der Assistent offen ist       // Einfuehrungs-Trockenlauf nach der ersten Aktivierung (bis "Jetzt live schalten")
         $this->RegisterAttributeInteger('WriteFailAt', 0);          // letzter fehlgeschlagener Schreibzugriff am WR/an der Wallbox
         $this->RegisterAttributeString('WriteFailText', '');
         $this->RegisterAttributeString('DataStaleText', '');        // veraltete Messwerte (Netz/PV), leer = alles frisch
@@ -973,6 +978,9 @@ class EMS extends IPSModule
                 array('type' => 'Button', 'caption' => '🆕 Show news again', 'onClick' => 'EMS_ShowNews($id);'),
             )
         ));
+
+        // 2a. Einrichtungsberater (0.121.0): landet unter der Konfigurationsprüfung
+        array_unshift($form['elements'], $this->beraterPanel());
 
         // 2b. Konfigurationsprüfung (nach dem Verbund-Status): was still schiefgehen kann, sichtbar statt versteckt
         $ccLines = $this->configCheckLines();
@@ -1466,7 +1474,7 @@ class EMS extends IPSModule
         // Reload beim naechsten GetConfigurationForm()-Aufruf ist der
         // zuverlaessige Weg.
         if (!$this->ReadPropertyBoolean('EMS_Risk_Acknowledged')) {
-            $infoWhitelist = array('PanelDoc', 'PanelFederation', 'NewsPanel', 'PanelNotify');
+            $infoWhitelist = array('PanelDoc', 'PanelFederation', 'NewsPanel', 'PanelNotify', 'PanelBerater');
             foreach ($form['elements'] as &$element) {
                 if (($element['type'] ?? '') !== 'ExpansionPanel') { continue; }
                 $panelName = (string)($element['name'] ?? '');
@@ -1503,6 +1511,7 @@ class EMS extends IPSModule
         }
 
         $form['elements'] = $this->hideHintsOfHiddenFields($form['elements']);
+        if (version_compare((string)IPS_GetKernelVersion(), '9.1', '>=')) { $form['actions'][] = $this->beraterPopup(); } // Seiten-Popup gibt es erst ab 9.1
         return json_encode($form);
     }
 

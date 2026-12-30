@@ -71,6 +71,9 @@ Priority: **law/grid operator > aggregator (Grid Rewards) > EMS optimization > c
 2. Create the instance "EMS"
 3. Go through the form from top to bottom. Partner modules are found automatically; the
    **configuration check** shows what is missing.
+4. Not sure which modules you need? The **🧭 Setup advisor** looks at the object tree (read only), asks about tariff,
+   flexibility offers, §14a, car and heat pump, and shows which NRG-Stack modules bring the most. The assistant needs
+   Symcon 9.1 or newer.
 
 ## Safe start
 

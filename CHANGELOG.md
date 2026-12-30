@@ -2,6 +2,12 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.121.0 (2026-12-30)
+
+- Neu: Einrichtungsberater. Das Panel „🧭 Einrichtungsberater“ zeigt, welche NRG-Stack- und Toolkit-Module schon installiert sind, welche empfohlen oder nützlich wären und welche Energie-Module anderer Autoren gefunden wurden. Der Objektbaum wird nur gelesen, installiert wird nichts.
+- Neu: Assistent in sechs Schritten (ab Symcon 9.1) für das, was im Objektbaum nicht steht: Stromtarif, netzdienliche Angebote (Tibber Grid Rewards, Intelligent Octopus, bidirektionales Laden mit Prämie, Komplettsysteme mit eigener Steuerung, Akku im virtuellen Kraftwerk), §14a mit Modul 1 bis 3, Auto, Wärmepumpe, Lüftung, Beschattung, Klima. Jede Frage ist erklärt, „Weiß ich nicht“ ist immer möglich. Steuert ein Anbieter ein Gerät, rät der Berater, es dem EMS nicht zusätzlich zu überlassen.
+- Neu: `EMS_GetSetupAdvice` liefert Antworten und Empfehlungen als JSON (nur lesend).
+
 ## 0.120.2 (2026-12-30)
 
 - Korrektur: Vorentladen bei GoodWe entlädt den Akku jetzt mit der geplanten Leistung. Der Sollwert im Modus „AC-Export“ ist bei GoodWe die Akkuleistung, nicht die Abgabe ins Netz. Bisher zog das EMS den Hausverbrauch davon ab und damit doppelt: Der Akku entlud schwächer als geplant, bei hohem Verbrauch gar nicht, und das Haus bezog Strom aus dem Netz (gemessen 29.12.: 2,26 kWh zu rund 30 ct). Die angezeigte Einspeisung ist weiterhin Akku plus PV minus Haus. Deye, FoxESS und Solis sind nicht betroffen, dort regelt das EMS wie bisher die Netzabgabe.
