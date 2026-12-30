@@ -164,7 +164,12 @@ trait EMSBerater
         }
         if ($has('sbh')) { $add('ok', 'sbh'); }
         elseif ($p14a >= 2) { $add('need', 'sbh', $this->t('Your grid operator may dim wallbox or heat pump (§14a).')); }
-        if ($p14a === 4) { $add('info', 'p14a3', $this->t('Module 3: enter the cheap and expensive grid-fee windows in the exchange price module so the plan knows them.')); }
+        if ($p14a === 4) {
+            // Anbieterpreise (Tibber, laut Dietmar 30.12. mit §14a) enthalten die Netzentgelte schon: nicht doppelt eintragen
+            $add('info', 'p14a3', $has('tibber')
+                ? $this->t('Module 3: the price from your provider (e.g. Tibber) already contains the time-dependent grid fees. Do not enter the windows again in the exchange price module, otherwise they count twice.')
+                : $this->t('Module 3: if the EMS calculates your price from the exchange price, enter the cheap and expensive grid-fee windows in the exchange price module. If the price comes from your provider, it already contains them – then do not enter them again.'));
+        }
         if ($has('sgw')) { $add('ok', 'sgw'); } elseif (!empty($a['bw'])) { $add('useful', 'sgw', $this->t('Your system is in Baden-Württemberg.')); }
         if ($has('ntp')) { $add('ok', 'ntp'); }
 
