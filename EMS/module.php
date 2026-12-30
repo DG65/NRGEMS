@@ -722,7 +722,8 @@ class EMS extends IPSModule
         $this->RegisterAttributeBoolean('EverActive', false);       // war EMS auf dieser Instanz schon einmal aktiv?
         $this->RegisterAttributeBoolean('DryRunAuto', false);
         $this->RegisterAttributeString('BeraterAntworten', '{}');   // Einrichtungsberater: gespeicherte Antworten (0.121.0)
-        $this->RegisterAttributeString('BeraterEntwurf', '{}');     // ... Zwischenstand waehrend der Assistent offen ist       // Einfuehrungs-Trockenlauf nach der ersten Aktivierung (bis "Jetzt live schalten")
+        $this->RegisterAttributeString('BeraterEntwurf', '{}');
+        $this->RegisterAttributeString('BeraterM3', '{}');          // ... Stundensignaturen des Preisaufschlags je Tag (Modul-3-Erkennung)     // ... Zwischenstand waehrend der Assistent offen ist       // Einfuehrungs-Trockenlauf nach der ersten Aktivierung (bis "Jetzt live schalten")
         $this->RegisterAttributeInteger('WriteFailAt', 0);          // letzter fehlgeschlagener Schreibzugriff am WR/an der Wallbox
         $this->RegisterAttributeString('WriteFailText', '');
         $this->RegisterAttributeString('DataStaleText', '');        // veraltete Messwerte (Netz/PV), leer = alles frisch
@@ -5928,6 +5929,7 @@ class EMS extends IPSModule
      */
     public function BuildDayPlan(bool $force)
     {
+        try { $this->beraterM3Sammeln(); } catch (Throwable $e) { /* Einrichtungsberater (0.121.0): nur Hinweis, höchstens stündlich */ }
         $todayJson = $this->getPT15MTodayJson();
 
         // Signatur NICHT mehr aus dem rohen JSON-Text (21.08.2026, Live-Fund:

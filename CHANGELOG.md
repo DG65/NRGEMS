@@ -6,6 +6,7 @@
 
 - Neu: Einrichtungsberater. Das Panel „🧭 Einrichtungsberater“ zeigt, welche NRG-Stack- und Toolkit-Module schon installiert sind, welche empfohlen oder nützlich wären und welche Energie-Module anderer Autoren gefunden wurden. Der Objektbaum wird nur gelesen, installiert wird nichts.
 - Neu: Assistent in sechs Schritten (ab Symcon 9.1) für das, was im Objektbaum nicht steht: Stromtarif, netzdienliche Angebote (Tibber Grid Rewards, Intelligent Octopus, bidirektionales Laden mit Prämie, Komplettsysteme mit eigener Steuerung, Akku im virtuellen Kraftwerk), §14a mit Modul 1 bis 3, Auto, Wärmepumpe, Lüftung, Beschattung, Klima. Jede Frage ist erklärt, „Weiß ich nicht“ ist immer möglich. Steuert ein Anbieter ein Gerät, rät der Berater, es dem EMS nicht zusätzlich zu überlassen.
+- Neu: Der Berater erkennt §14a Modul 3 selbst am Anbieterpreis. Er zieht den Energieanteil samt Mehrwertsteuer ab; zeitabhängige Netzentgelte bleiben als Stufen zu festen Uhrzeiten übrig. Sind zwei Tage gleich, nennt er die günstigen und teuren Zeitfenster (Privat 30./31.12.: günstig 0–6 Uhr, teuer 16:30–20:30) und rät, sie nicht zusätzlich unter „Netzentgelt-Stufen“ einzutragen. Wer Modul 3 angibt, im Preis aber nach drei Tagen keine Stufen hat, bekommt den Hinweis, beim Anbieter nachzufragen.
 - Neu: `EMS_GetSetupAdvice` liefert Antworten und Empfehlungen als JSON (nur lesend).
 
 ## 0.120.2 (2026-12-30)
