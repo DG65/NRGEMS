@@ -1237,7 +1237,6 @@
             "\"OK\" saves your answers. The list \"🧭 Setup advisor\" in the form then shows what is present, what is recommended and why.": "„OK“ speichert deine Antworten. Die Liste „🧭 Einrichtungsberater“ im Formular zeigt dann, was vorhanden ist, was empfohlen wird und warum.",
             "A heat pump can heat a little earlier or later without anyone noticing – ideal for using cheap or self-made power.": "Eine Wärmepumpe kann etwas früher oder später heizen, ohne dass es jemand merkt – ideal, um billigen oder selbst erzeugten Strom zu nutzen.",
             "A provider (e.g. Lichtblick, Next Kraftwerke, from 2027 also Rabot for small PV systems) charges and discharges your home battery for the electricity market and pays a flat rate or a share.": "Ein Anbieter (z. B. Lichtblick, Next Kraftwerke, ab 2027 auch Rabot für kleine PV-Anlagen) lädt und entlädt deinen Hausakku für den Strommarkt und zahlt dafür eine Pauschale oder eine Beteiligung.",
-            "Air conditioner with remote control": "Klimagerät mit Fernbedienung",
             "Air conditioners via infrared.": "Klimageräte per Infrarot.",
             "Another brand": "Andere Marke",
             "Another offer": "Ein anderes Angebot",
@@ -1371,7 +1370,15 @@
             "Everything important is present – nothing to do.": "Alles Wichtige ist vorhanden – nichts zu tun.",
             "✅ Present (%d)": "✅ Vorhanden (%d)",
             "Module 3 is only available together with module 1, so there is nothing to ask here. The advisor notes \"module 1 plus module 3\".": "Modul 3 gibt es nur zusammen mit Modul 1, hier ist also nichts zu fragen. Der Berater merkt sich „Modul 1 plus Modul 3“.",
-            "Setup advisor: if nothing recommended is missing it says so at the top. §14a module 3 recognised in the price is shown as present, and the assistant no longer asks about it.": "Einrichtungsberater: Fehlt nichts Empfohlenes, steht das gleich oben. Im Preis erkanntes §14a Modul 3 erscheint als vorhanden, der Assistent fragt nicht mehr danach."
+            "Setup advisor: if nothing recommended is missing it says so at the top. §14a module 3 recognised in the price is shown as present, and the assistant no longer asks about it.": "Einrichtungsberater: Fehlt nichts Empfohlenes, steht das gleich oben. Im Preis erkanntes §14a Modul 3 erscheint als vorhanden, der Assistent fragt nicht mehr danach.",
+            "Do you have an air conditioner, and how can it be controlled?": "Hast du ein Klimagerät, und wie lässt es sich steuern?",
+            "No air conditioner": "Kein Klimagerät",
+            "Only with its infrared remote control": "Nur mit seiner Infrarot-Fernbedienung",
+            "Via manufacturer app / WLAN, not yet in Symcon": "Über Hersteller-App / WLAN, noch nicht in Symcon",
+            "Already connected to Symcon": "Schon an Symcon angebunden",
+            "An air conditioner that only listens to its remote control can be operated by Symcon via an infrared transmitter (IRHub).": "Ein Klimagerät, das nur auf seine Fernbedienung hört, kann Symcon über einen Infrarot-Sender bedienen (IRHub).",
+            "Your air conditioner only listens to its infrared remote control.": "Dein Klimagerät hört nur auf seine Infrarot-Fernbedienung.",
+            "For air conditioners with a manufacturer app there is no NRG-Stack module yet; look in the Module Store for a module for your brand.": "Für Klimageräte mit Hersteller-App gibt es noch kein NRG-Stack-Modul; schau im Module Store nach einem Modul für deine Marke."
         }
     }
 }

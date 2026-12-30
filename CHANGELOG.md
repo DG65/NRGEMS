@@ -6,7 +6,7 @@
 
 - Einrichtungsberater: Fehlt nichts Empfohlenes, steht oben „✅ Alles Wichtige ist vorhanden – nichts zu tun.“ Die vorhandenen Module sind darunter zugeklappt.
 - §14a Modul 3: Ist es im Anbieterpreis erkannt, fragt der Assistent nicht mehr danach (Modul 3 gibt es nur mit Modul 1) und der Berater zeigt es als vorhanden. Der Hinweis zu „Netzentgelt-Stufen“ erscheint nur noch, wenn dort tatsächlich Zeitfenster eingetragen sind.
-- Ein „Nützlich“-Eintrag erscheint weiterhin nur aufgrund einer Antwort im Assistenten (z. B. IRHub nur bei angekreuztem Klimagerät).
+- Klimagerät: Der Assistent fragt jetzt, wie es sich steuern lässt (nur Infrarot-Fernbedienung, Hersteller-App, schon in Symcon). IRHub wird nur noch bei „nur Fernbedienung“ empfohlen. Bisherige Antwort „Klimagerät ja“ bitte im Assistenten neu beantworten.
 
 ## 0.121.0 (2026-12-30)
 

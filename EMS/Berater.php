@@ -220,7 +220,8 @@ trait EMSBerater
         if ($has('cwifi')) { $add('ok', 'cwifi'); }
         if ($has('rlt')) { $add('ok', 'rlt'); } elseif (!empty($a['luft'])) { $add('useful', 'rlt'); }
         if ($has('vsch')) { $add('ok', 'vsch'); } elseif (!empty($a['schatten'])) { $add('useful', 'vsch'); }
-        if ($has('irhub')) { $add('ok', 'irhub'); } elseif (!empty($a['klima'])) { $add('useful', 'irhub'); }
+        if ($has('irhub')) { $add('ok', 'irhub'); } elseif ((int)($a['klima'] ?? 0) === 1) { $add('useful', 'irhub', $this->t('Your air conditioner only listens to its infrared remote control.')); }
+        elseif ((int)($a['klima'] ?? 0) === 2) { $add('info', 'klima', $this->t('For air conditioners with a manufacturer app there is no NRG-Stack module yet; look in the Module Store for a module for your brand.')); }
         if ($has('whub')) { $add('ok', 'whub'); } elseif (!empty($a['schatten']) || !empty($a['luft'])) { $add('useful', 'whub'); }
 
         // 8. Anzeige und Pflege
@@ -513,8 +514,9 @@ trait EMSBerater
                 $this->beraterErklaerung($this->t('A heat pump can heat a little earlier or later without anyone noticing – ideal for using cheap or self-made power.')),
                 array('type' => 'CheckBox', 'name' => 'BLuft', 'caption' => $this->t('Ventilation system with heat recovery'), 'value' => !empty($a['luft'])),
                 array('type' => 'CheckBox', 'name' => 'BSchatten', 'caption' => $this->t('Electric shutters or awnings'), 'value' => !empty($a['schatten'])),
-                array('type' => 'CheckBox', 'name' => 'BKlima', 'caption' => $this->t('Air conditioner with remote control'), 'value' => !empty($a['klima'])),
-            ), '"auto" => (int)$BAuto, "wp" => (int)$BWP, "luft" => (bool)$BLuft, "schatten" => (bool)$BSchatten, "klima" => (bool)$BKlima'),
+                $this->beraterSelect('BKlima', $this->t('Do you have an air conditioner, and how can it be controlled?'), array(0 => $this->t('No air conditioner'), 1 => $this->t('Only with its infrared remote control'), 2 => $this->t('Via manufacturer app / WLAN, not yet in Symcon'), 3 => $this->t('Already connected to Symcon')), (int)($a['klima'] ?? 0)),
+                $this->beraterErklaerung($this->t('An air conditioner that only listens to its remote control can be operated by Symcon via an infrared transmitter (IRHub).')),
+            ), '"auto" => (int)$BAuto, "wp" => (int)$BWP, "luft" => (bool)$BLuft, "schatten" => (bool)$BSchatten, "klima" => (int)$BKlima'),
             array(
                 'name' => 'fertig', 'caption' => sprintf($this->t('Step %d of 6 · %s'), 6, $this->t('Done')),
                 'items' => array(
