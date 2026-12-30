@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.122.1' => array('Fix: after the EMS switches Tibber smart mode itself it waits 5 minutes for the delayed status from Tibber before assuming a change in the Tibber app.'),
     '0.122.0' => array('NEW: Battery handover to Tibber (off by default, needs Tibber 2.17.0). While the day plan only has automatic mode, the EMS switches on Tibber smart mode for the battery and takes it back 30 minutes before its next grid charging, hold or pre-discharge. The night charging always stays with the EMS.'),
     '0.121.1' => array('Setup advisor: if nothing recommended is missing it says so at the top. §14a module 3 recognised in the price is shown as present, and the assistant no longer asks about it.'),
     '0.121.0' => array('NEW: Setup advisor (Symcon 9.1 or newer). Under "🧭 Setup advisor" the EMS shows which NRG-Stack modules are present and which would bring the most. An assistant asks about what the object tree does not show – tariff, offers such as Tibber Grid Rewards or bidirectional charging, §14a, car, heat pump – and explains each question. It only reads and installs nothing.'),
@@ -3868,9 +3869,12 @@ class EMS extends IPSModule
         $next = $this->minutesToNextPlanAction();
         $save = function () use (&$st) { $this->WriteAttributeString('TibberHandover', json_encode($st)); };
 
+        // Tibber meldet den neuen Zustand erst ein bis zwei Minuten nach dem Schalten (Befund 30.12.2026, 21:38:13 Automatik,
+        // isSmartModeEnabled erst 21:38:48 false). Innerhalb von 5 min nach eigenem Schalten keinen fremden Eingriff annehmen.
+        if ($age < 300 && !empty($st['own'])) { $save(); return; }
         // Fremder Eingriff (App): Schalter an, ohne dass das EMS ihn gelegt hat
         if ($on && !$byEms) {
-            $st['hold'] = $today;
+            $st['hold'] = $today; $st['own'] = false;
             if ($next !== null && $next <= 30 && empty($st['warned'])) {
                 $st['warned'] = true;
                 $this->notifyUser($this->t('Battery handed to Tibber'), $this->t('You switched on Tibber smart mode yourself. The EMS plan would charge or hold the battery soon; Tibber does not guarantee a full battery. Switch smart mode off in the Tibber app if the battery should be full.'));
@@ -3880,7 +3884,7 @@ class EMS extends IPSModule
         }
         // Schalter aus, obwohl das EMS übergeben hatte (Grace 5 min für verzögerte Meldung)
         if (!$on && $byEms && $age > 300) {
-            $st['by'] = ''; $st['hold'] = $today; $st['log'][] = array(date('H:i'), 'off-user');
+            $st['by'] = ''; $st['hold'] = $today; $st['own'] = false; $st['log'][] = array(date('H:i'), 'off-user');
             $save();
             return;
         }
@@ -3902,6 +3906,7 @@ class EMS extends IPSModule
         $r = @TIBBERGR_SetBatterySmartControl($tid, $deviceId, $enable);
         $ok = is_array($r) && !empty($r['success']);
         $st['at'] = time();
+        $st['own'] = true;
         if ($ok) {
             $st['by'] = $enable ? 'ems' : '';
             $st['log'][] = array(date('H:i'), $enable ? 'on' : 'off');
