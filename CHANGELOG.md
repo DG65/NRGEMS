@@ -2,6 +2,12 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.121.1 (2026-12-30)
+
+- Einrichtungsberater: Fehlt nichts Empfohlenes, steht oben „✅ Alles Wichtige ist vorhanden – nichts zu tun.“ Die vorhandenen Module sind darunter zugeklappt.
+- §14a Modul 3: Ist es im Anbieterpreis erkannt, fragt der Assistent nicht mehr danach (Modul 3 gibt es nur mit Modul 1) und der Berater zeigt es als vorhanden. Der Hinweis zu „Netzentgelt-Stufen“ erscheint nur noch, wenn dort tatsächlich Zeitfenster eingetragen sind.
+- Ein „Nützlich“-Eintrag erscheint weiterhin nur aufgrund einer Antwort im Assistenten (z. B. IRHub nur bei angekreuztem Klimagerät).
+
 ## 0.121.0 (2026-12-30)
 
 - Neu: Einrichtungsberater. Das Panel „🧭 Einrichtungsberater“ zeigt, welche NRG-Stack- und Toolkit-Module schon installiert sind, welche empfohlen oder nützlich wären und welche Energie-Module anderer Autoren gefunden wurden. Der Objektbaum wird nur gelesen, installiert wird nichts.

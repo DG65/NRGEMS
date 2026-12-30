@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.121.1' => array('Setup advisor: if nothing recommended is missing it says so at the top. §14a module 3 recognised in the price is shown as present, and the assistant no longer asks about it.'),
     '0.121.0' => array('NEW: Setup advisor (Symcon 9.1 or newer). Under "🧭 Setup advisor" the EMS shows which NRG-Stack modules are present and which would bring the most. An assistant asks about what the object tree does not show – tariff, offers such as Tibber Grid Rewards or bidirectional charging, §14a, car, heat pump – and explains each question. It only reads and installs nothing.'),
     '0.119.0' => array('NEW: Record planning data. Under "📅 Planning" you can set for how many days the EMS keeps what it knew at each calculation of the day plan (prices, forecasts, state of charge, settings) and what it decided. This makes it possible to check later whether other settings would have been better. Off by default; planning and control do not change.'),
     '0.118.0' => array('NEW: Inverters that can charge and hold but not discharge on command (e.g. three-phase Deye via time windows, InverterHub 0.99.0) are left in automatic mode instead of being asked to discharge.'),

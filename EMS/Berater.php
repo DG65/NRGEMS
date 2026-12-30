@@ -167,8 +167,13 @@ trait EMSBerater
         // §14a Modul 3: aus dem Anbieterpreis errechnet, sonst aus der Antwort
         $m3 = $this->beraterM3Status();
         if ($m3['state'] === 'detected') {
-            $add('info', 'p14a3', sprintf($this->t('Your provider\'s price contains time-dependent grid fees (§14a module 3), recognised from the price itself: cheap %s, expensive %s. They are already included – do not enter them again under "Grid fee levels".'),
-                $m3['low'] === array() ? '–' : $this->beraterFenster($m3['low']), $m3['high'] === array() ? '–' : $this->beraterFenster($m3['high'])));
+            $fenster = array($m3['low'] === array() ? '–' : $this->beraterFenster($m3['low']), $m3['high'] === array() ? '–' : $this->beraterFenster($m3['high']));
+            $add('ok', 'p14a3', vsprintf($this->t('§14a module 3 recognised in your provider\'s price (cheap %s, expensive %s).'), $fenster));
+            // Warnung nur, wenn wirklich doppelt gezählt würde: Stufen zusätzlich im EMS eingetragen
+            $stufen = json_decode((string)$this->ReadPropertyString('TARIF_NetzentgeltStufen'), true);
+            if (is_array($stufen) && $stufen !== array()) {
+                $add('info', 'p14a3w', $this->t('Under "Grid fee levels" time windows are entered although your provider\'s price already contains them. The EMS adds them only for prices without grid fees; check whether the entry is still needed.'));
+            }
         } elseif ($m3['state'] === 'none' && $p14a === 4) {
             $add('info', 'p14a3', sprintf($this->t('You answered module 3, but your provider\'s price has shown no time-dependent grid fees for %d days. Ask your provider whether they pass module 3 on.'), $m3['days']));
         } elseif ($p14a === 4 && !$has('tibber') && $this->getTibberCombinedCurveJson() === '') {
@@ -231,10 +236,16 @@ trait EMSBerater
         $icons = array('ok' => '✅', 'need' => '➕', 'useful' => '💡', 'foreign' => '🔄', 'info' => 'ℹ️');
         $titel = array('need' => $this->t('Recommended'), 'useful' => $this->t('Useful'), 'foreign' => $this->t('Other module present'), 'info' => $this->t('Note'), 'ok' => $this->t('Present'));
         $rows = array();
+        $alle = $this->beraterEmpfehlungen();
+        $need = count(array_filter($alle, function ($e) { return $e['level'] === 'need'; }));
+        if ($need === 0) {
+            $rows[] = array('type' => 'Label', 'caption' => '✅ ' . $this->t('Everything important is present – nothing to do.'), 'bold' => true);
+        }
         foreach (array('need', 'useful', 'foreign', 'info', 'ok') as $lvl) {
-            $block = array_values(array_filter($this->beraterEmpfehlungen(), function ($e) use ($lvl) { return $e['level'] === $lvl; }));
+            $block = array_values(array_filter($alle, function ($e) use ($lvl) { return $e['level'] === $lvl; }));
             if ($block === array()) { continue; }
-            $rows[] = array('type' => 'Label', 'caption' => $icons[$lvl] . ' ' . $titel[$lvl], 'bold' => true);
+            $ziel = array();
+            if ($lvl !== 'ok') { $rows[] = array('type' => 'Label', 'caption' => $icons[$lvl] . ' ' . $titel[$lvl], 'bold' => true); }
             foreach ($block as $e) {
                 $bs = self::BERATER_BAUSTEINE[$e['key']] ?? null;
                 if ($bs !== null) {
@@ -243,7 +254,13 @@ trait EMSBerater
                 } else {
                     $txt = $e['why'];
                 }
-                $rows[] = array('type' => 'Label', 'caption' => '   ' . $txt);
+                $ziel[] = array('type' => 'Label', 'caption' => ($lvl === 'ok' ? '' : '   ') . $txt);
+            }
+            if ($lvl === 'ok') {
+                // Vorhandenes nur zum Nachsehen, zugeklappt
+                $rows[] = array('type' => 'ExpansionPanel', 'caption' => sprintf($this->t('✅ Present (%d)'), count($block)), 'expanded' => false, 'items' => $ziel);
+            } else {
+                $rows = array_merge($rows, $ziel);
             }
         }
         return $rows;
@@ -455,6 +472,7 @@ trait EMSBerater
                 'onUndo' => 'EMS_BeraterZurueck($id, "' . $name . '");',
             );
         };
+        $m3erkannt = $this->beraterM3Status()['state'] === 'detected';
         $seiten = array(
             array(
                 'name' => 'start', 'caption' => sprintf($this->t('Step %d of 6 · %s'), 1, $this->t('What is already there')),
@@ -478,7 +496,10 @@ trait EMSBerater
                 $this->beraterSelect('BFlex', $this->t('Does a provider pay you for controlling car, battery or heat pump?'), $flexOpts, $flexWert),
                 $this->beraterErklaerung($this->t('Some providers bundle many cars, home batteries or heat pumps and sell their flexibility on the electricity market or to the grid operator. In return they decide when the device charges, and pay you a bonus, a credit or a lower price. The EMS must know this: if two systems control the same device they work against each other.')),
             ), array_map(function ($t) { return array('type' => 'Label', 'caption' => $t); }, $flexHinweise)), '"flex" => ' . var_export($flexKeys, true) . '[(int)$BFlex] ?? ""'),
-            $seite('p14a', 4, $this->t('§14a: controllable devices'), array(
+            $m3erkannt ? $seite('p14a', 4, $this->t('§14a: controllable devices'), array(
+                array('type' => 'Label', 'caption' => $this->beraterM3Zeile()),
+                $this->beraterErklaerung($this->t('Module 3 is only available together with module 1, so there is nothing to ask here. The advisor notes "module 1 plus module 3".')),
+            ), '"p14a" => 4') : $seite('p14a', 4, $this->t('§14a: controllable devices'), array(
                 $this->beraterSelect('BP14a', $this->t('Has your grid operator registered heat pump, wallbox or battery as a controllable device (§14a EnWG)?'), array(0 => $this->t("Don't know"), 1 => $this->t('No'), 2 => $this->t('Yes, module 1'), 3 => $this->t('Yes, module 2'), 4 => $this->t('Yes, module 1 plus module 3'), 5 => $this->t('Yes, but I do not know which module')), (int)($a['p14a'] ?? 0)),
                 $this->beraterErklaerung($this->t('Since 2024 grid operators may briefly dim large consumers when the local grid is overloaded – never below 4.2 kW, so the heat pump keeps running and the car keeps charging slowly. Concerns wallboxes, heat pumps, air conditioners and batteries above 4.2 kW that were connected from 2024. In return you pay less grid fee:')),
                 $this->beraterErklaerung($this->t('Module 1: a fixed discount per year on the grid fee, no extra meter needed. Module 2: a 60 % lower grid-fee energy price for the device, which needs its own meter. Module 3: in addition to module 1, a time-dependent grid fee with cheap and expensive windows (since April 2025).')),

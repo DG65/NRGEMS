@@ -1361,12 +1361,17 @@
             "The assistant needs Symcon 9.1 or newer; the list below only shows what the object tree reveals.": "Der Assistent braucht Symcon 9.1 oder neuer; die Liste unten zeigt nur, was der Objektbaum verrät.",
             "Answer": "Antwort",
             "%s–%s h": "%s–%s Uhr",
-            "Your provider's price contains time-dependent grid fees (§14a module 3), recognised from the price itself: cheap %s, expensive %s. They are already included – do not enter them again under \"Grid fee levels\".": "Im Preis deines Anbieters stecken zeitabhängige Netzentgelte (§14a Modul 3), am Preis selbst erkannt: günstig %s, teuer %s. Sie sind schon enthalten – unter „Netzentgelt-Stufen“ nicht noch einmal eintragen.",
             "You answered module 3, but your provider's price has shown no time-dependent grid fees for %d days. Ask your provider whether they pass module 3 on.": "Du hast Modul 3 angegeben, aber im Preis deines Anbieters sind seit %d Tagen keine zeitabhängigen Netzentgelte zu sehen. Frag bei deinem Anbieter nach, ob er Modul 3 weitergibt.",
             "Module 3: the EMS calculates your price itself. Enter the cheap and expensive time windows of your grid operator in the EMS under \"Grid fee levels\".": "Modul 3: Das EMS rechnet deinen Preis selbst. Trag die günstigen und teuren Zeitfenster deines Netzbetreibers im EMS unter „Netzentgelt-Stufen“ ein.",
             "Recognised from your provider's price: time-dependent grid fees (module 3), cheap %s, expensive %s.": "Am Preis deines Anbieters erkannt: zeitabhängige Netzentgelte (Modul 3), günstig %s, teuer %s.",
             "Your provider's price has shown no time-dependent grid fees for %d days.": "Im Preis deines Anbieters sind seit %d Tagen keine zeitabhängigen Netzentgelte zu sehen.",
-            "The EMS checks your provider's price for time-dependent grid fees; it needs two days with prices from the provider.": "Das EMS prüft den Preis deines Anbieters auf zeitabhängige Netzentgelte; dafür braucht es zwei Tage mit Preisen vom Anbieter."
+            "The EMS checks your provider's price for time-dependent grid fees; it needs two days with prices from the provider.": "Das EMS prüft den Preis deines Anbieters auf zeitabhängige Netzentgelte; dafür braucht es zwei Tage mit Preisen vom Anbieter.",
+            "§14a module 3 recognised in your provider's price (cheap %s, expensive %s).": "§14a Modul 3 im Preis deines Anbieters erkannt (günstig %s, teuer %s).",
+            "Under \"Grid fee levels\" time windows are entered although your provider's price already contains them. The EMS adds them only for prices without grid fees; check whether the entry is still needed.": "Unter „Netzentgelt-Stufen“ sind Zeitfenster eingetragen, obwohl der Preis deines Anbieters sie schon enthält. Das EMS rechnet sie nur bei Preisen ohne Netzentgelt hinzu; prüfe, ob der Eintrag noch nötig ist.",
+            "Everything important is present – nothing to do.": "Alles Wichtige ist vorhanden – nichts zu tun.",
+            "✅ Present (%d)": "✅ Vorhanden (%d)",
+            "Module 3 is only available together with module 1, so there is nothing to ask here. The advisor notes \"module 1 plus module 3\".": "Modul 3 gibt es nur zusammen mit Modul 1, hier ist also nichts zu fragen. Der Berater merkt sich „Modul 1 plus Modul 3“.",
+            "Setup advisor: if nothing recommended is missing it says so at the top. §14a module 3 recognised in the price is shown as present, and the assistant no longer asks about it.": "Einrichtungsberater: Fehlt nichts Empfohlenes, steht das gleich oben. Im Preis erkanntes §14a Modul 3 erscheint als vorhanden, der Assistent fragt nicht mehr danach."
         }
     }
 }
