@@ -893,6 +893,13 @@
                 },
                 { "type": "Label", "name": "PLAN_NightGrid_ActiveHint", "caption": "Night window: until the end hour, charge the battery from the grid in the cheapest quarter-hours and supply the house from the grid as long as the grid price is below the feed-in tariff (minus 5 % battery loss)" },
                 {
+                    "type": "CheckBox",
+                    "name": "TIBBER_BatteryHandover",
+                    "caption": "Hand battery to Tibber"
+                },
+                { "type": "Label", "name": "TIBBER_BatteryHandoverHint", "caption": "Switches on Tibber smart mode for the battery while the day plan only has automatic mode for at least 90 minutes, and switches it off again 30 minutes before the next grid charging, hold or pre-discharge. Tibber does not guarantee a charge level, so the EMS always keeps the night charging. If you switch smart mode in the Tibber app yourself, the EMS follows you until midnight. Needs the Tibber module 2.17.0 or newer." },
+                { "type": "Label", "name": "TIBBER_BatteryHandoverStatus", "caption": "" },
+                {
                     "type": "NumberSpinner",
                     "name": "PLAN_NightGrid_ExtendHours",
                     "caption": "Extend purchase by",

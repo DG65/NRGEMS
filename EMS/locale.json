@@ -1378,7 +1378,25 @@
             "Already connected to Symcon": "Schon an Symcon angebunden",
             "An air conditioner that only listens to its remote control can be operated by Symcon via an infrared transmitter (IRHub).": "Ein Klimagerät, das nur auf seine Fernbedienung hört, kann Symcon über einen Infrarot-Sender bedienen (IRHub).",
             "Your air conditioner only listens to its infrared remote control.": "Dein Klimagerät hört nur auf seine Infrarot-Fernbedienung.",
-            "For air conditioners with a manufacturer app there is no NRG-Stack module yet; look in the Module Store for a module for your brand.": "Für Klimageräte mit Hersteller-App gibt es noch kein NRG-Stack-Modul; schau im Module Store nach einem Modul für deine Marke."
+            "For air conditioners with a manufacturer app there is no NRG-Stack module yet; look in the Module Store for a module for your brand.": "Für Klimageräte mit Hersteller-App gibt es noch kein NRG-Stack-Modul; schau im Module Store nach einem Modul für deine Marke.",
+            "Hand battery to Tibber": "Speicher an Tibber übergeben",
+            "Switches on Tibber smart mode for the battery while the day plan only has automatic mode for at least 90 minutes, and switches it off again 30 minutes before the next grid charging, hold or pre-discharge. Tibber does not guarantee a charge level, so the EMS always keeps the night charging. If you switch smart mode in the Tibber app yourself, the EMS follows you until midnight. Needs the Tibber module 2.17.0 or newer.": "Schaltet den Smart-Modus von Tibber für den Speicher ein, solange der Tagesplan mindestens 90 Minuten lang nur Automatik vorsieht, und 30 Minuten vor dem nächsten Netzladen, Halten oder Vorentladen wieder aus. Tibber garantiert keinen Ladestand, deshalb behält das EMS die Nachtladung immer selbst. Schaltest du den Smart-Modus in der Tibber-App selbst um, folgt das EMS dir bis Mitternacht. Braucht das Tibber-Modul ab 2.17.0.",
+            "Battery handed to Tibber": "Speicher bei Tibber",
+            "You switched on Tibber smart mode yourself. The EMS plan would charge or hold the battery soon; Tibber does not guarantee a full battery. Switch smart mode off in the Tibber app if the battery should be full.": "Du hast den Smart-Modus bei Tibber selbst eingeschaltet. Der EMS-Plan würde den Speicher bald laden oder halten; Tibber garantiert keinen vollen Speicher. Schalte den Smart-Modus in der Tibber-App aus, wenn der Speicher voll werden soll.",
+            "Battery not taken back": "Speicher nicht zurückgeholt",
+            "The EMS could not switch off Tibber smart mode. Tibber keeps controlling the battery; switch smart mode off in the Tibber app.": "Das EMS konnte den Smart-Modus bei Tibber nicht ausschalten. Tibber steuert den Speicher weiter; schalte den Smart-Modus in der Tibber-App aus.",
+            "Battery handed over to Tibber (%s)": "Speicher an Tibber übergeben (%s)",
+            "Battery taken back from Tibber (%s)": "Speicher von Tibber zurückgeholt (%s)",
+            "Needs the Tibber module 2.17.0 or newer.": "Braucht das Tibber-Modul ab 2.17.0.",
+            "Battery is handed over to Tibber.": "Der Speicher ist an Tibber übergeben.",
+            "EMS controls the battery.": "Das EMS steuert den Speicher.",
+            "Smart mode was changed in the Tibber app: the EMS does not switch until midnight.": "Der Smart-Modus wurde in der Tibber-App umgeschaltet: Das EMS schaltet bis Mitternacht nicht.",
+            "handed over": "übergeben",
+            "taken back": "zurückgeholt",
+            "switched off in app": "in der App ausgeschaltet",
+            "Today:": "Heute:",
+            "Last error:": "Letzter Fehler:",
+            "NEW: Battery handover to Tibber (off by default, needs Tibber 2.17.0). While the day plan only has automatic mode, the EMS switches on Tibber smart mode for the battery and takes it back 30 minutes before its next grid charging, hold or pre-discharge. The night charging always stays with the EMS.": "NEU: Speicher an Tibber übergeben (ab Werk aus, braucht Tibber 2.17.0). Solange der Tagesplan nur Automatik vorsieht, schaltet das EMS den Smart-Modus des Speichers bei Tibber ein und holt ihn 30 Minuten vor dem nächsten Netzladen, Halten oder Vorentladen zurück. Die Nachtladung bleibt immer beim EMS."
         }
     }
 }

@@ -2,6 +2,12 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.122.0 (2026-12-30)
+
+- Neu: „Speicher an Tibber übergeben“ (ab Werk aus, braucht das Tibber-Modul ab 2.17.0). Sieht der Tagesplan mindestens 90 Minuten lang nur Automatik vor, schaltet das EMS den Smart-Modus des Speichers bei Tibber ein und gibt den Wechselrichter frei. 30 Minuten vor dem nächsten eigenen Eingriff (Netzladen, Halten, Vorentladen) schaltet es ihn wieder aus und prüft das. Die Nachtladung bleibt so immer beim EMS, denn Tibber garantiert keinen Ladestand (06./07.12.: nur 45→65 %). Mindestens 15 Minuten zwischen zwei Schaltungen.
+- Legt jemand den Smart-Modus in der Tibber-App selbst um, folgt das EMS bis Mitternacht. Steht dann ein geplanter Eingriff an, kommt eine Push-Meldung. Scheitert das Zurückholen, ebenfalls.
+- Das Formular zeigt, wer den Speicher gerade steuert, und die Übergabezeiten des Tages.
+
 ## 0.121.1 (2026-12-30)
 
 - Einrichtungsberater: Fehlt nichts Empfohlenes, steht oben „✅ Alles Wichtige ist vorhanden – nichts zu tun.“ Die vorhandenen Module sind darunter zugeklappt.

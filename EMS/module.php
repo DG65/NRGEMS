@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.122.0' => array('NEW: Battery handover to Tibber (off by default, needs Tibber 2.17.0). While the day plan only has automatic mode, the EMS switches on Tibber smart mode for the battery and takes it back 30 minutes before its next grid charging, hold or pre-discharge. The night charging always stays with the EMS.'),
     '0.121.1' => array('Setup advisor: if nothing recommended is missing it says so at the top. §14a module 3 recognised in the price is shown as present, and the assistant no longer asks about it.'),
     '0.121.0' => array('NEW: Setup advisor (Symcon 9.1 or newer). Under "🧭 Setup advisor" the EMS shows which NRG-Stack modules are present and which would bring the most. An assistant asks about what the object tree does not show – tariff, offers such as Tibber Grid Rewards or bidirectional charging, §14a, car, heat pump – and explains each question. It only reads and installs nothing.'),
     '0.119.0' => array('NEW: Record planning data. Under "📅 Planning" you can set for how many days the EMS keeps what it knew at each calculation of the day plan (prices, forecasts, state of charge, settings) and what it decided. This makes it possible to check later whether other settings would have been better. Off by default; planning and control do not change.'),
@@ -406,6 +407,7 @@ class EMS extends IPSModule
         // Akku in den guenstigsten Viertelstunden laden. Standard aus: Netzladung ist
         // anlagen-/rechtsabhaengig (Mischspeicher), gehoert nicht in jede Installation.
         $this->RegisterPropertyBoolean('PLAN_NightGrid_Active',    false);
+        $this->RegisterPropertyBoolean('TIBBER_BatteryHandover', false); // 0.122.0: Speicher an Tibber (Smart-Modus) übergeben, wenn der Plan nichts vorhat
         $this->RegisterPropertyBoolean('PLAN_Bedarf_Aktiv',        true);  // bedarfsorientierte Absicherung (0.74.0)
         $this->RegisterPropertyInteger('PLAN_Abend_MinSoc',        0);     // 0 = aus; optionale untere Grenze zur Abendstunde
         $this->RegisterPropertyInteger('PLAN_Abend_Hour',          17);
@@ -724,6 +726,7 @@ class EMS extends IPSModule
         $this->RegisterAttributeBoolean('DryRunAuto', false);
         $this->RegisterAttributeString('BeraterAntworten', '{}');   // Einrichtungsberater: gespeicherte Antworten (0.121.0)
         $this->RegisterAttributeString('BeraterEntwurf', '{}');
+        $this->RegisterAttributeString('TibberHandover', '{}');
         $this->RegisterAttributeString('BeraterM3', '{}');          // ... Stundensignaturen des Preisaufschlags je Tag (Modul-3-Erkennung)     // ... Zwischenstand waehrend der Assistent offen ist       // Einfuehrungs-Trockenlauf nach der ersten Aktivierung (bis "Jetzt live schalten")
         $this->RegisterAttributeInteger('WriteFailAt', 0);          // letzter fehlgeschlagener Schreibzugriff am WR/an der Wallbox
         $this->RegisterAttributeString('WriteFailText', '');
@@ -1059,6 +1062,14 @@ class EMS extends IPSModule
                 ),
             )
         ));
+
+        // 0.122.0: Status der Übergabe an Tibber, egal in welchem Panel das Feld steht
+        foreach ($form['elements'] as &$hoEl) {
+            foreach ((array)($hoEl['items'] ?? array()) as $k => $it) {
+                if (($it['name'] ?? '') === 'TIBBER_BatteryHandoverStatus') { $hoEl['items'][$k]['caption'] = $this->tibberHandoverStatusText(); }
+            }
+        }
+        unset($hoEl);
 
         foreach ($form['elements'] as &$planEl) {
             if (($planEl['name'] ?? '') !== 'PanelDayplan') { continue; }
@@ -3826,6 +3837,117 @@ class EMS extends IPSModule
         // setzt jede fremde Aenderung nach ~4 s zurueck), GetActiveControls bleibt dabei leer. Massgeblich ist deshalb auch
         // der Flex-Eintrag type 'battery' mit isSmartModeEnabled === true.
         return $this->tibberBatterySmartMode();
+    }
+
+    /**
+     * 0.122.0 (Dietmar 30.12.2026): Speicher an Tibber übergeben, wenn der eigene Plan nichts vorhat, und rechtzeitig zurückholen.
+     * Werkzeug TIBBERGR_SetBatterySmartControl (Tibber 2.17.0). Bei Smart-Modus "an" gibt das EMS den Wechselrichter schon frei
+     * (Zweig tibber_battery in optimize), hier wird nur der Schalter bei Tibber gelegt.
+     * Regeln: übergeben nur, wenn bis mindestens 90 min voraus nur Automatik geplant ist; zurückholen spätestens 30 min vor dem
+     * nächsten eigenen Plan-Eingriff (Netzladen, Halten, Vorentladen – auch die Nachtladung "Speicher voll", Tibber garantiert
+     * keinen Ladestand). Mindestens 15 min zwischen zwei Schaltungen. Legt jemand den Schalter in der App selbst um, folgt das EMS
+     * bis Mitternacht und schaltet nicht zurück; vor einem geplanten Eingriff kommt dann eine Push-Meldung.
+     */
+    private function tibberHandoverTick(): void
+    {
+        if (!function_exists('TIBBERGR_SetBatterySmartControl') || !function_exists('TIBBERGR_GetFlexDevices')) { return; }
+        $tid = $this->getTibberGridRewardInstance();
+        if ($tid <= 0) { return; }
+        $bat = null;
+        $devs = @TIBBERGR_GetFlexDevices($tid);
+        foreach ((array)$devs as $d) { if (is_array($d) && ($d['type'] ?? '') === 'battery' && (string)($d['deviceId'] ?? '') !== '') { $bat = $d; break; } }
+        if ($bat === null) { return; }
+        $st = json_decode($this->ReadAttributeString('TibberHandover'), true);
+        if (!is_array($st)) { $st = array(); }
+        $today = date('Y-m-d');
+        if (($st['day'] ?? '') !== $today) { $st['day'] = $today; $st['log'] = array(); $st['warned'] = false; if (($st['hold'] ?? '') !== $today) { unset($st['hold']); } }
+        $on = ($bat['isSmartModeEnabled'] ?? null) === true;
+        $byEms = ($st['by'] ?? '') === 'ems';
+        $age = time() - (int)($st['at'] ?? 0);
+        $opt = $this->ReadPropertyBoolean('TIBBER_BatteryHandover');
+        $next = $this->minutesToNextPlanAction();
+        $save = function () use (&$st) { $this->WriteAttributeString('TibberHandover', json_encode($st)); };
+
+        // Fremder Eingriff (App): Schalter an, ohne dass das EMS ihn gelegt hat
+        if ($on && !$byEms) {
+            $st['hold'] = $today;
+            if ($next !== null && $next <= 30 && empty($st['warned'])) {
+                $st['warned'] = true;
+                $this->notifyUser($this->t('Battery handed to Tibber'), $this->t('You switched on Tibber smart mode yourself. The EMS plan would charge or hold the battery soon; Tibber does not guarantee a full battery. Switch smart mode off in the Tibber app if the battery should be full.'));
+            }
+            $save();
+            return;
+        }
+        // Schalter aus, obwohl das EMS übergeben hatte (Grace 5 min für verzögerte Meldung)
+        if (!$on && $byEms && $age > 300) {
+            $st['by'] = ''; $st['hold'] = $today; $st['log'][] = array(date('H:i'), 'off-user');
+            $save();
+            return;
+        }
+        if (!$opt) {
+            if ($on && $byEms) { $this->tibberHandoverSwitch($tid, (string)$bat['deviceId'], false, $st, 'option-off'); $save(); }
+            return;
+        }
+        if (($st['hold'] ?? '') === $today || $age < 900) { $save(); return; }
+        if (!$on && ($next === null || $next > 90)) {
+            $this->tibberHandoverSwitch($tid, (string)$bat['deviceId'], true, $st, 'plan-idle');
+        } elseif ($on && $byEms && $next !== null && $next <= 30) {
+            $this->tibberHandoverSwitch($tid, (string)$bat['deviceId'], false, $st, 'plan-action');
+        }
+        $save();
+    }
+
+    private function tibberHandoverSwitch(int $tid, string $deviceId, bool $enable, array &$st, string $why): void
+    {
+        $r = @TIBBERGR_SetBatterySmartControl($tid, $deviceId, $enable);
+        $ok = is_array($r) && !empty($r['success']);
+        $st['at'] = time();
+        if ($ok) {
+            $st['by'] = $enable ? 'ems' : '';
+            $st['log'][] = array(date('H:i'), $enable ? 'on' : 'off');
+            unset($st['error']);
+            $this->LogMessage(sprintf($this->t($enable ? 'Battery handed over to Tibber (%s)' : 'Battery taken back from Tibber (%s)'), $why), KL_MESSAGE);
+        } else {
+            $st['error'] = is_array($r) ? (string)($r['error'] ?? '') : 'no answer';
+            $this->LogMessage('Tibber handover ' . ($enable ? 'on' : 'off') . ' failed: ' . $st['error'], KL_WARNING);
+            if (!$enable) {
+                $this->notifyUser($this->t('Battery not taken back'), $this->t('The EMS could not switch off Tibber smart mode. Tibber keeps controlling the battery; switch smart mode off in the Tibber app.'));
+            }
+        }
+    }
+
+    /** Minuten bis zum nächsten Plan-Slot, der nicht Automatik ist (heute ab jetzt, dann morgen); null = keiner bekannt. */
+    private function minutesToNextPlanAction(): ?int
+    {
+        $now = time();
+        $mid = strtotime('today');
+        $days = array(array($mid, $this->loadDayPlan()));
+        $tm = json_decode($this->ReadAttributeString('DayPlanTomorrow'), true);
+        if (is_array($tm)) { $days[] = array(strtotime('tomorrow'), $tm); }
+        foreach ($days as $dd) {
+            list($base, $plan) = $dd;
+            for ($i = 0; $i < 96; $i++) {
+                $slotStart = $base + $i * 900;
+                if ($slotStart + 900 <= $now || !isset($plan[$i]) || !is_array($plan[$i])) { continue; }
+                if ((int)($plan[$i]['op'] ?? EMS_OP_AUTO) !== EMS_OP_AUTO) { return max(0, (int)floor(($slotStart - $now) / 60)); }
+            }
+        }
+        return null;
+    }
+
+    /** Übergabe-Zustand fürs Formular. */
+    private function tibberHandoverStatusText(): string
+    {
+        if (!function_exists('TIBBERGR_SetBatterySmartControl')) { return $this->t('Needs the Tibber module 2.17.0 or newer.'); }
+        $st = json_decode($this->ReadAttributeString('TibberHandover'), true);
+        if (!is_array($st)) { $st = array(); }
+        $txt = (($st['by'] ?? '') === 'ems') ? $this->t('Battery is handed over to Tibber.') : $this->t('EMS controls the battery.');
+        if (($st['hold'] ?? '') === date('Y-m-d')) { $txt .= ' ' . $this->t('Smart mode was changed in the Tibber app: the EMS does not switch until midnight.'); }
+        $log = array();
+        foreach ((array)($st['log'] ?? array()) as $l) { $log[] = $l[0] . ' ' . $this->t($l[1] === 'on' ? 'handed over' : ($l[1] === 'off' ? 'taken back' : 'switched off in app')); }
+        if ($log !== array()) { $txt .= ' ' . $this->t('Today:') . ' ' . implode(', ', $log) . '.'; }
+        if (!empty($st['error'])) { $txt .= ' ' . $this->t('Last error:') . ' ' . $st['error']; }
+        return $txt;
     }
 
     /** Hat Tibber fuer eine Batterie den Smart-Modus an (TIBBERGR_GetFlexDevices, Vertrag flex 1.1)? */
@@ -8219,6 +8341,7 @@ class EMS extends IPSModule
         // Status stehen (Tagesplan-Farbmarkierung 0.29.2 liest sie historisch),
         // wird aber jetzt von EMS selbst gesetzt statt vom Nutzer.
         $s['grid_rewards']  = $this->detectGridRewardsActive();
+        try { $this->tibberHandoverTick(); } catch (Throwable $e) { $this->SendDebug('TibberHandover', $e->getMessage(), 0); }
         $s['tibber_battery'] = $this->detectTibberBatteryControl();
         $this->SetValue('EMS_GridRewards', $s['grid_rewards']);
         $s['wb1_pow_kw']    = $this->readChargerPowerKw(1);
