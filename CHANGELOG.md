@@ -2,6 +2,12 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.120.2 (2026-12-30)
+
+- Korrektur: Vorentladen bei GoodWe entlädt den Akku jetzt mit der geplanten Leistung. Der Sollwert im Modus „AC-Export“ ist bei GoodWe die Akkuleistung, nicht die Abgabe ins Netz. Bisher zog das EMS den Hausverbrauch davon ab und damit doppelt: Der Akku entlud schwächer als geplant, bei hohem Verbrauch gar nicht, und das Haus bezog Strom aus dem Netz (gemessen 29.12.: 2,26 kWh zu rund 30 ct). Die angezeigte Einspeisung ist weiterhin Akku plus PV minus Haus. Deye, FoxESS und Solis sind nicht betroffen, dort regelt das EMS wie bisher die Netzabgabe.
+- Korrektur: Setzt das Vorentladen kurz aus (zu wenig Leistung übrig), läuft die Automatik und der Akku versorgt das Haus. Bisher blieb der Modus „AC-Export“ mit 0 W stehen, der Akku wurde gehalten und das Haus lief aus dem Netz.
+- Korrektur: Der Wächter „Netzladen ohne Wirkung“ bricht nur noch ab, wenn der Akku praktisch nichts aufnimmt (unter 300 W). Bisher lag die Schwelle bei 10 % der Ladegrenze, bei einem 12-kW-Gerät also bei 1.000 W. Ein Akku, der dauerhaft langsam lädt, etwa mit 900 W, wurde deshalb immer wieder für 20 Minuten an die Automatik abgegeben.
+
 ## 0.120.1 (2026-12-26)
 
 - Neu: Unplausible PV-Messung wird in der Tagesbilanz erkannt. Zeigt die Messung über mindestens eine Stunde einen negativen Hausverbrauch (Akku lädt oder es wird eingespeist, obwohl die PV-Leistung fehlt), zählt der Tag nicht mehr in die 30-Tage-Bilanz und nicht in die gelernte Prognosekorrektur. Im Bereich „📊 EMS-Bilanz“ steht ein Hinweis beim Tag, im Meldungsprotokoll ein Eintrag. Anlass: Ein Wechselrichter meldete über fast einen Tag PV 0. Fällt die PV-Messung aus, während der Akku das Haus versorgt, bleibt das ohne zweite Messquelle unerkannt.

@@ -959,6 +959,7 @@
             "Plant after the end of funding (over 20 years)": "Anlage nach Förderende (Ü20)",
             "Pre-discharge until %02d:%02d (rebuy %.1fct, tariff %.1fct): SOC %.0f%% -> %.0f%%, share %.0f%% of this quarter-hour (%.1fct), feed-in %.1f kW": "Vorentladen bis %02d:%02d (Wiederkauf %.1fct, Vergütung %.1fct): SOC %.0f%% -> %.0f%%, Anteil %.0f%% dieser Viertelstunde (%.1fct), Einspeisung %.1f kW",
             "Pre-discharge: house from the battery (%.1fct), no surplus to feed in": "Vorentladen: Haus aus dem Akku (%.1fct), kein Überschuss zum Einspeisen",
+            "Day plan: pre-discharge paused, the battery supplies the house (automatic)": "Tagesplan: Vorentladen pausiert, der Akku versorgt das Haus (Automatik)",
             "Pre-discharge until %02d:%02d (rebuy %.1fct): share %.1fct of this quarter-hour, feed-in %.1f kW from the battery": "Vorentladen bis %02d:%02d (Wiederkauf %.1fct): Anteil %.1fct dieser Viertelstunde, Einspeisung %.1f kW aus dem Akku",
             "Day plan: ": "Tagesplan: ",
             "Day plan: grid charging not possible (grid connection/charge limit exhausted) -- automatic": "Tagesplan: Netzladen nicht möglich (Netzanschluss/Ladegrenze ausgeschöpft) -- Automatik",

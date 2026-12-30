@@ -6662,14 +6662,27 @@ class EMS extends IPSModule
         $f = max(0.02, (900 - (time() % 900)) / 900.0);
         $batW = min($this->preDischargeBatteryW($eKwh, $wNow, $sum - $wNow, $f), $lim['dischargeKw'] * 1000.0);
         $wbW    = ((float)$s['wb1_pow_kw'] + (float)$s['wb2_pow_kw']) * 1000.0;
+        $maxW    = (float)$this->ReadPropertyInteger('EMS_Max_Power_W');
         $exportW = $batW * $this->effAc() + (float)$s['pv_total_w'] - (float)$s['house_pow_w'] - $wbW;
-        $exportW = min($exportW, (float)$this->ReadPropertyInteger('EMS_Max_Power_W'));
-        if ($exportW < 500) { return null; }
+        $exportW = min($exportW, $maxW);
+        // 0.120.2: GoodWe Modus 5 regelt die Akkuleistung (PBattery = Xset, PV zuerst, "grid side load is not considered"),
+        // nicht die Abgabe am Netzanschluss. Gemessen Privat 29.12.2026: Akku = Xset auf 15 W genau. Frueher wurde hier die
+        // Hauslast abgezogen und damit doppelt beruecksichtigt: Xset fiel bei hoher Last auf 0, das Haus bezog aus dem Netz
+        // (2,26 kWh zu 29,6 ct), obwohl der Akku noch vorentladen sollte. Die Fernsteuerung (Deye/FoxESS) und Solis rechnen
+        // dagegen mit der Netzabgabe und addieren die Hauslast selbst -- dort bleibt der bisherige Wert.
+        if ($this->batteryInverterKind() === 'goodwe') {
+            if ($batW < 500) { return null; }
+            $setW = min($batW + max(0.0, (float)$s['pv_total_w']), $maxW);
+        } else {
+            if ($exportW < 500) { return null; }
+            $setW = $exportW;
+        }
+        $exportW = max(0.0, $exportW);
 
         return array(
             'op_mode'    => EMS_OP_EXPORT,
             'gw_mode'    => GW_MODE_AC_EXPORT,
-            'gw_power_w' => (int)round($exportW),
+            'gw_power_w' => (int)round($setW),
             'gw_enable'  => true,
             'wb1_enable' => false,
             'wb2_enable' => false,
@@ -6741,12 +6754,16 @@ class EMS extends IPSModule
         $batW = $batKwh / 0.25 * 1000.0;
         $exportW = min($batW * $this->effAc() + $pvW - $loadW, (float)$ctx['maxW']);
         $soc2 = max($pd['floor'], $soc - $batKwh / max(0.001, $ctx['capKwh']) * 100.0);
-        if ($exportW < 500 || $batKwh <= 0) {
+        // 0.120.2: bei GoodWe ist der Sollwert die Akkuleistung (siehe applyPreDischarge), die Einspeisung ergibt sich daraus
+        $goodwe = ($this->batteryInverterKind() === 'goodwe');
+        $setW = $goodwe ? min($batW + max(0.0, $pvW), (float)$ctx['maxW']) : $exportW;
+        $exportW = max(0.0, $exportW);
+        if (($goodwe ? $batW < 500 : $exportW < 500) || $batKwh <= 0) {
             return array('plan' => array('op' => EMS_OP_AUTO, 'gw' => GW_MODE_AUTO, 'power' => 0,
                 'reason' => sprintf($this->t('Pre-discharge: house from the battery (%.1fct), no surplus to feed in'), $w * 100),
                 'price' => $price, 'soc' => round($soc2, 1), 'pd' => 1), 'soc' => $soc2);
         }
-        return array('plan' => array('op' => EMS_OP_EXPORT, 'gw' => GW_MODE_AC_EXPORT, 'power' => (int)round($exportW),
+        return array('plan' => array('op' => EMS_OP_EXPORT, 'gw' => GW_MODE_AC_EXPORT, 'power' => (int)round($setW),
             'reason' => sprintf($this->t('Pre-discharge until %02d:%02d (rebuy %.1fct): share %.1fct of this quarter-hour, feed-in %.1f kW from the battery'),
                 intdiv($pd['end'] % 96, 4), ($pd['end'] % 4) * 15, $pd['endPrice'] * 100, $w * 100, $exportW / 1000.0),
             'price' => $price, 'soc' => round($soc2, 1), 'pd' => 1), 'soc' => $soc2);
@@ -6825,6 +6842,16 @@ class EMS extends IPSModule
         if ($op === EMS_OP_EXPORT && $powerW > 0) {
             $surplusW = max(0.0, (float)$s['pv_total_w'] - (float)$s['house_pow_w']);
             $powerW   = (int)min($powerW, round($surplusW));
+            // 0.120.2: Vorentlade-Slot, den applyPreDischarge() zur Laufzeit nicht uebernommen hat: nicht Modus 5 mit 0 W
+            // (= Akku halten, das Haus bezog am 29.12.2026 bis 3,3 kW aus dem Netz), sondern Automatik -- der Akku versorgt das Haus.
+            if (!empty($slot['pd']) && $powerW < 500) {
+                return array(
+                    'op_mode' => EMS_OP_AUTO, 'gw_mode' => GW_MODE_AUTO, 'gw_power_w' => 0, 'gw_enable' => false,
+                    'wb1_enable' => $wb1En, 'wb2_enable' => $wb2En,
+                    'reason' => $this->t('Day plan: pre-discharge paused, the battery supplies the house (automatic)'),
+                    'source' => 'tagesplan',
+                );
+            }
         }
         $gwMode = $slot['gw'] ?? GW_MODE_AUTO;
         $reason = $this->t('Day plan: ') . ($slot['reason'] ?? '');
@@ -10105,7 +10132,9 @@ class EMS extends IPSModule
         $wantW    = (float)($d['gw_power_w'] ?? 0);
         $limKw    = $this->getBatteryPowerLimitsKw($this->getInverterEntry(), (float)$this->ReadPropertyInteger('EMS_Max_Power_W'), $this->batteryCapacityKwh());
         $refW     = min($wantW, max(500.0, (float)$limKw['chargeKw'] * 1000.0));
-        $tooLow   = ($chargeW < max(300.0, 0.1 * $refW)) && ((float)$s['bat_soc'] < 99.5);
+        // 0.120.2: feste Schwelle statt 10 % der Ladegrenze. Ein Geraet, das dauerhaft langsam laedt (Detlev, Deye 12 kW:
+        // 900 W, Schwelle war 1.000 W), laedt trotzdem -- abbrechen soll der Waechter nur, wenn praktisch nichts ankommt.
+        $tooLow   = ($chargeW < min(300.0, 0.5 * $refW)) && ((float)$s['bat_soc'] < 99.5);
         if (!$tooLow) {
             if ($this->ReadAttributeInteger('ChargeNoEffectSince') > 0) { $this->WriteAttributeInteger('ChargeNoEffectSince', 0); }
             return $d;
