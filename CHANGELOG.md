@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.122.2 (2026-12-30)
+
+- Fix: Bis Tibber den Speicher nach dem Ausschalten abgibt, vergingen am 30.12. rund drei Minuten. Meldete Tibber nach dem Zurückholen länger als 5 Minuten noch „an“, sperrte sich das EMS bis Mitternacht mit falscher Warnung. Jetzt wartet es bis 15 Minuten, schaltet dann einmal erneut aus und meldet nach 30 Minuten per Push, dass Tibber den Speicher nicht freigibt. Den Wechselrichter beschreibt es erst wieder, wenn Tibber „aus“ meldet.
+
 ## 0.122.1 (2026-12-30)
 
 - Fix: Tibber meldet den Smart-Modus erst ein bis zwei Minuten nach dem Schalten (am echten Konto beobachtet 30.12.). Holte das EMS den Speicher zurück, hielt es die noch alte Meldung „an“ für einen Eingriff in der App, sperrte sich bis Mitternacht und konnte eine falsche Push-Meldung schicken. Jetzt wartet es nach eigenem Schalten 5 Minuten, bevor es fremde Eingriffe annimmt; Erfolg liest es aus der Antwort des Schaltbefehls.

@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.122.2' => array('Fix: when taking the battery back from Tibber the EMS waits up to 15 minutes for the status, switches off once more and sends a push message after 30 minutes instead of locking itself until midnight.'),
     '0.122.1' => array('Fix: after the EMS switches Tibber smart mode itself it waits 5 minutes for the delayed status from Tibber before assuming a change in the Tibber app.'),
     '0.122.0' => array('NEW: Battery handover to Tibber (off by default, needs Tibber 2.17.0). While the day plan only has automatic mode, the EMS switches on Tibber smart mode for the battery and takes it back 30 minutes before its next grid charging, hold or pre-discharge. The night charging always stays with the EMS.'),
     '0.121.1' => array('Setup advisor: if nothing recommended is missing it says so at the top. §14a module 3 recognised in the price is shown as present, and the assistant no longer asks about it.'),
@@ -3871,7 +3872,28 @@ class EMS extends IPSModule
 
         // Tibber meldet den neuen Zustand erst ein bis zwei Minuten nach dem Schalten (Befund 30.12.2026, 21:38:13 Automatik,
         // isSmartModeEnabled erst 21:38:48 false). Innerhalb von 5 min nach eigenem Schalten keinen fremden Eingriff annehmen.
-        if ($age < 300 && !empty($st['own'])) { $save(); return; }
+        // 0.122.2: Nach eigenem Ausschalten dauerte es am 30.12. rund drei Minuten bis "aus" (Einzelfall) – großzügig warten:
+        // bis 15 min still, dann einmal erneut ausschalten, nach 30 min Push. Keine Sperre bis Mitternacht.
+        if (!empty($st['own']) && ($st['lastOwn'] ?? '') === 'off') {
+            if ($on) {
+                $since = time() - (int)($st['offAt'] ?? time());
+                if ($since >= 900 && empty($st['retried'])) {
+                    $st['retried'] = true;
+                    $this->tibberHandoverSwitch($tid, (string)$bat['deviceId'], false, $st, 'retry');
+                } elseif ($since >= 1800 && empty($st['warnedOff'])) {
+                    $st['warnedOff'] = true;
+                    $this->notifyUser($this->t('Battery not taken back'), $this->t('Tibber does not release the battery: smart mode is still reported as on 30 minutes after switching it off. Switch smart mode off in the Tibber app.'));
+                }
+                $save();
+                return;
+            }
+            // "aus" bestätigt: ab jetzt ist jedes "an" wieder ein fremder Eingriff
+            unset($st['offAt'], $st['retried'], $st['warnedOff']);
+            $st['own'] = false;
+        } elseif (!empty($st['own']) && ($st['lastOwn'] ?? '') === 'on' && !$on && $age < 300) {
+            $save();
+            return;
+        }
         // Fremder Eingriff (App): Schalter an, ohne dass das EMS ihn gelegt hat
         if ($on && !$byEms) {
             $st['hold'] = $today; $st['own'] = false;
@@ -3907,6 +3929,8 @@ class EMS extends IPSModule
         $ok = is_array($r) && !empty($r['success']);
         $st['at'] = time();
         $st['own'] = true;
+        $st['lastOwn'] = $enable ? 'on' : 'off';
+        if ($enable) { unset($st['offAt'], $st['retried'], $st['warnedOff']); } elseif (empty($st['offAt'])) { $st['offAt'] = time(); }
         if ($ok) {
             $st['by'] = $enable ? 'ems' : '';
             $st['log'][] = array(date('H:i'), $enable ? 'on' : 'off');
