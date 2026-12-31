@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.122.3' => array('Fix: without a charge limit reported by the battery (e.g. Deye) the EMS no longer uses the observed charging power as an upper limit. A low value observed once (e.g. limited by an inverter setting) kept grid charging at that power every night.'),
     '0.122.2' => array('Fix: when taking the battery back from Tibber the EMS waits up to 15 minutes for the status, switches off once more and sends a push message after 30 minutes instead of locking itself until midnight.'),
     '0.122.1' => array('Fix: after the EMS switches Tibber smart mode itself it waits 5 minutes for the delayed status from Tibber before assuming a change in the Tibber app.'),
     '0.122.0' => array('NEW: Battery handover to Tibber (off by default, needs Tibber 2.17.0). While the day plan only has automatic mode, the EMS switches on Tibber smart mode for the battery and takes it back 30 minutes before its next grid charging, hold or pre-discharge. The night charging always stays with the EMS.'),
@@ -4549,11 +4550,15 @@ class EMS extends IPSModule
         $c = json_decode($this->ReadAttributeString('ChargeLimitCurve'), true);
         if (!is_array($c)) { $c = array(); }
         $obs = json_decode($this->ReadAttributeString('ChargeObsCurve'), true);
+        // 0.122.3: Eine Beobachtung ist eine UNTERGRENZE. Ohne BMS-Meldung für die Stufe gilt das Größere aus Beobachtung und der
+        // Grundannahme (BAT_Charge_Max_kW, sonst halbe Kapazität, höchstens EMS_Max_Power_W) – nie die Beobachtung allein als Deckel.
+        $grundKw = (float)$this->ReadPropertyFloat('BAT_Charge_Max_kW');
+        if ($grundKw <= 0.0) { $grundKw = min((float)$this->ReadPropertyInteger('EMS_Max_Power_W') / 1000.0, $this->batteryCapacityKwh() * 0.5); }
         if (is_array($obs)) {
             foreach ($obs as $b => $e) {
                 if ((time() - (int)$e[1]) > 30 * 86400) { continue; }
                 $bmsFresh = isset($c[$b]) && (time() - (int)$c[$b][1]) <= 30 * 86400;
-                $c[$b] = array($bmsFresh ? max((float)$c[$b][0], (float)$e[0]) : (float)$e[0], $bmsFresh ? (int)$c[$b][1] : (int)$e[1]);
+                $c[$b] = array($bmsFresh ? max((float)$c[$b][0], (float)$e[0]) : max((float)$e[0], $grundKw), $bmsFresh ? (int)$c[$b][1] : (int)$e[1]);
             }
         }
         if (empty($c)) { return array(); }
@@ -8353,7 +8358,12 @@ class EMS extends IPSModule
             $limLearn = $this->getBatteryPowerLimitsKw($inv, (float)$this->ReadPropertyInteger('EMS_Max_Power_W'), $this->batteryCapacityKwh());
             if (isset($limLearn['bmsChargeKw'])) { $this->learnChargeLimit((float)$s['bat_soc'], (float)$limLearn['bmsChargeKw']); }
             // real beobachtete Ladeleistung (bat_pow_w: + = Entladen, - = Laden)
-            if ((float)$s['bat_pow_w'] < -500.0) { $this->learnChargeObserved((float)$s['bat_soc'], -(float)$s['bat_pow_w'] / 1000.0); }
+            // 0.122.3: nur lernen, wenn der Akku nicht bloß dem eigenen Sollwert folgt (Befund Detlev 31.12.2026: 912 W gelernt und
+            // jede Nacht selbst bestätigt). Läuft Netzladen mit Sollwert und der Akku nimmt ≥ 90 % davon, begrenzt das EMS, nicht der Akku.
+            $obsW = -(float)$s['bat_pow_w'];
+            $setW = (int)$this->ReadAttributeInteger('LastGoodwePowerW');
+            $selfLimited = ($this->ReadAttributeInteger('LastGoodweMode') === GW_MODE_BAT_CHARGE && $setW > 0 && $obsW >= 0.9 * $setW);
+            if ($obsW > 500.0 && !$selfLimited) { $this->learnChargeObserved((float)$s['bat_soc'], $obsW / 1000.0); }
             // Nachtziel erreicht? Danach kein Neustart des Netzladens wegen kleinem Rueckgang
             $tgt = (float)$this->ReadPropertyInteger('BAT_SOC_Target_Night');
             if ($this->ReadPropertyBoolean('PLAN_NightGrid_Active') && (int)date('G') < $this->nightWindowEndHour() && (float)$s['bat_soc'] >= $tgt - 0.5
