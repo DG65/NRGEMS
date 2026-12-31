@@ -2,6 +2,9 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.122.5 (31.12.2026)
+- Korrektur: Statuszeile Strompreis nennt „Tibber V.2“, wenn der Stromanbieter keine Kurve liefert und „Tibber V.2“ einspringt.
+
 ## 0.122.4 (31.12.2026)
 - Neu: Store-Modul „Tibber V.2“ (da8ter) wird automatisch als Preisquelle erkannt (Ahead_Price_Data_15m, sonst _60m), nach Tibber-/Stromanbieter-Modul und von Hand verknüpftem Feld, vor dem Symcon-Strompreis. Preise gelten als „Netzentgelt enthalten“. Statuszeile nennt die Quelle.
 

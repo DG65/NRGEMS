@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.122.5' => array('Fix: If the NRG-Stack electricity provider module supplies no price curve and "Tibber V.2" is used instead, the status line now names "Tibber V.2" as the source in use instead of pointing to the empty field.'),
     '0.122.4' => array('NEW: The Store module "Tibber V.2" is recognised as a price source automatically (variable "Ahead price data for energy optimizer", 15-minute prices preferred). Its prices are Tibber prices including grid fees, so entered grid fee levels are not added twice.'),
     '0.122.3' => array('Fix: without a charge limit reported by the battery (e.g. Deye) the EMS no longer uses the observed charging power as an upper limit. A low value observed once (e.g. limited by an inverter setting) kept grid charging at that power every night.'),
     '0.122.2' => array('Fix: when taking the battery back from Tibber the EMS waits up to 15 minutes for the status, switches off once more and sends a push message after 30 minutes instead of locking itself until midnight.'),
@@ -5541,17 +5542,24 @@ class EMS extends IPSModule
      * Feldern" -- jedes Modul mit einem manuellen SelectVariable-Fallback
      * neben einer automatischen Discovery sollte diese Zeile analog bauen.
      */
+    /** 0.122.5: Statuszeile fuer Tibber V.2, wenn es tatsaechlich genutzt wird (Feld leer, Kurve vorhanden), sonst null. */
+    private function tibberV2StatusLine(): ?string
+    {
+        if ((int)$this->ReadPropertyInteger('VAR_TIB_PT15M_Today') !== 0) { return null; }
+        $tv2 = $this->getTibberV2Curve();
+        if ($tv2['id'] <= 0) { return null; }
+        $txt = ($tv2['res'] === '15')
+            ? $this->t('Tibber V.2 #%d ("%s"), %d quarter-hour prices — Tibber price including grid fees')
+            : $this->t('Tibber V.2 #%d ("%s"), %d hourly prices — Tibber price including grid fees; for quarter-hour prices enable 15-minute prices there');
+        return $this->connectedLine(sprintf($txt, $tv2['id'], IPS_GetName($tv2['id']), count($tv2['data'])), 'fieldKeep');
+    }
+
     private function getPT15MStatusLine(?int $sourceOverride = null)
     {
         $tibberId = $this->getTibberGridRewardInstance();
         if ($tibberId <= 0) {
-            $tv2 = $this->getTibberV2Curve();
-            if ($tv2['id'] > 0 && (int)$this->ReadPropertyInteger('VAR_TIB_PT15M_Today') === 0) {
-                $txt = ($tv2['res'] === '15')
-                    ? $this->t('Tibber V.2 #%d ("%s"), %d quarter-hour prices — Tibber price including grid fees')
-                    : $this->t('Tibber V.2 #%d ("%s"), %d hourly prices — Tibber price including grid fees; for quarter-hour prices enable 15-minute prices there');
-                return $this->connectedLine(sprintf($txt, $tv2['id'], IPS_GetName($tv2['id']), count($tv2['data'])), 'fieldKeep');
-            }
+            $tv2Line = $this->tibberV2StatusLine();
+            if ($tv2Line !== null) { return $tv2Line; }
             $ppList = @IPS_GetInstanceListByModuleID(GUID_POWERPRICE);
             $ppList = is_array($ppList) ? $ppList : array();
             if ($this->getPowerPriceInstance($sourceOverride) > 0 && $this->getPowerPriceCurveJson($sourceOverride) !== '' && (int)$this->ReadPropertyInteger('VAR_TIB_PT15M_Today') === 0) {
@@ -5572,11 +5580,15 @@ class EMS extends IPSModule
                     $tibberId, $name, count($curve)
                 ), 'field');
             }
+            $tv2Line = $this->tibberV2StatusLine();
+            if ($tv2Line !== null) { return sprintf($this->t('⚠️ Tibber Grid Reward #%d currently supplies no price curve — used instead: %s'), $tibberId, $tv2Line); }
             return sprintf(
                 $this->t('⚠️ Tibber Grid Reward #%d found, but it currently supplies no price curve — the field below is active as a fallback.'),
                 $tibberId
             );
         } catch (Throwable $e) {
+            $tv2Line = $this->tibberV2StatusLine();
+            if ($tv2Line !== null) { return sprintf($this->t('⚠️ Tibber Grid Reward #%d currently supplies no price curve — used instead: %s'), $tibberId, $tv2Line); }
             return sprintf(
                 $this->t('⚠️ Tibber Grid Reward #%d found, TIBBERGR_GetPriceCurve failed (%s) — the field below is active as a fallback.'),
                 $tibberId, $e->getMessage()
