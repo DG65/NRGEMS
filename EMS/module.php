@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.122.4' => array('NEW: The Store module "Tibber V.2" is recognised as a price source automatically (variable "Ahead price data for energy optimizer", 15-minute prices preferred). Its prices are Tibber prices including grid fees, so entered grid fee levels are not added twice.'),
     '0.122.3' => array('Fix: without a charge limit reported by the battery (e.g. Deye) the EMS no longer uses the observed charging power as an upper limit. A low value observed once (e.g. limited by an inverter setting) kept grid charging at that power every night.'),
     '0.122.2' => array('Fix: when taking the battery back from Tibber the EMS waits up to 15 minutes for the status, switches off once more and sends a push message after 30 minutes instead of locking itself until midnight.'),
     '0.122.1' => array('Fix: after the EMS switches Tibber smart mode itself it waits 5 minutes for the delayed status from Tibber before assuming a change in the Tibber app.'),
@@ -188,6 +189,7 @@ define('GUID_STEUERBOXHUB_EEBUS', '{1DEF9F7C-FFF8-4DA3-97ED-A1F6F9F587C5}'); // 
 // Day-Ahead-Boersenpreis netto -- NUR fuer § 51 EEG (negative Preise) und
 // netzdienliche Signale, NIE als Bezugspreis (Dietmar 13.09.2026).
 define('GUID_SPOTPRICE', '{11BBF147-16A1-4332-82A3-29BB31154D03}');
+define('GUID_TIBBERV2', '{7FBEA60D-624E-7C84-930E-530C75790C86}'); // Store-Modul "Tibber V.2" (da8ter, Praefix TIBV2): Variablen Ahead_Price_Data_15m/_60m, [{start,end,price ct,level}], Tibber-Endpreis inkl. Netzentgelt
 define('GUID_POWERPRICE', '{9354E28B-4E62-AEE5-8F88-BECA9F3F4F8F}'); // Symcon-Strompreis (Bibliothek "Strompreis", Modul PowerPrice, Praefix SPX; Anbieter aWATTar/EPEX Spot/Tibber)
 
 // WebFront-Modul (Konfigurator) -- fuer WFC_PushNotification() Ziel-InstanceID.
@@ -4104,7 +4106,38 @@ class EMS extends IPSModule
         if (!empty($combined)) { return $combined; }
         $manual = (string)$this->readVar('VAR_TIB_PT15M_Today', '');
         if ($manual !== '') { return $manual; }   // ausdrueckliche Nutzerwahl schlaegt die Automatik
+        $tv2 = $this->getTibberV2CurveJson();
+        if ($tv2 !== '') { return $tv2; }
         return $this->getPowerPriceCurveJson();
+    }
+
+    /**
+     * 0.122.4: Store-Modul "Tibber V.2" (da8ter) als Preisquelle. Erste Instanz mit brauchbarer Kurve; bevorzugt die
+     * 15-Minuten-Variable, sonst Stundenpreise. Tibber-Endpreis enthaelt das Netzentgelt -> je Eintrag als 'enthalten'
+     * markiert, damit eingetragene Netzentgelt-Stufen nicht doppelt zaehlen. Leer = keine Quelle.
+     */
+    private function getTibberV2CurveJson(): string
+    {
+        $c = $this->getTibberV2Curve();
+        return empty($c['data']) ? '' : json_encode($c['data']);
+    }
+
+    /** @return array{id:int, res:string, data:array} */
+    private function getTibberV2Curve(): array
+    {
+        $list = @IPS_GetInstanceListByModuleID(GUID_TIBBERV2);
+        if (!is_array($list)) { return array('id' => 0, 'res' => '', 'data' => array()); }
+        foreach ($list as $iid) {
+            foreach (array('Ahead_Price_Data_15m' => '15', 'Ahead_Price_Data_60m' => '60') as $ident => $res) {
+                $vid = @IPS_GetObjectIDByIdent($ident, $iid);
+                if (!$vid) { continue; }
+                $d = json_decode((string)@GetValue($vid), true);
+                if (!is_array($d) || empty($d) || !is_array($d[0] ?? null) || !isset($d[0]['start'], $d[0]['end'], $d[0]['price'])) { continue; }
+                foreach ($d as $k => $e) { if (is_array($e)) { $d[$k]['netzentgelt'] = 'enthalten'; } }
+                return array('id' => (int)$iid, 'res' => $res, 'data' => $d);
+            }
+        }
+        return array('id' => 0, 'res' => '', 'data' => array());
     }
 
     /**
@@ -4220,6 +4253,8 @@ class EMS extends IPSModule
         if (!empty($combined)) { return $combined; }
         $manual = (string)$this->readVar('VAR_TIB_PT15M_Tomorrow', '');
         if ($manual !== '') { return $manual; }
+        $tv2 = $this->getTibberV2CurveJson();
+        if ($tv2 !== '') { return $tv2; }
         return $this->getPowerPriceCurveJson();
     }
 
@@ -5510,6 +5545,13 @@ class EMS extends IPSModule
     {
         $tibberId = $this->getTibberGridRewardInstance();
         if ($tibberId <= 0) {
+            $tv2 = $this->getTibberV2Curve();
+            if ($tv2['id'] > 0 && (int)$this->ReadPropertyInteger('VAR_TIB_PT15M_Today') === 0) {
+                $txt = ($tv2['res'] === '15')
+                    ? $this->t('Tibber V.2 #%d ("%s"), %d quarter-hour prices — Tibber price including grid fees')
+                    : $this->t('Tibber V.2 #%d ("%s"), %d hourly prices — Tibber price including grid fees; for quarter-hour prices enable 15-minute prices there');
+                return $this->connectedLine(sprintf($txt, $tv2['id'], IPS_GetName($tv2['id']), count($tv2['data'])), 'fieldKeep');
+            }
             $ppList = @IPS_GetInstanceListByModuleID(GUID_POWERPRICE);
             $ppList = is_array($ppList) ? $ppList : array();
             if ($this->getPowerPriceInstance($sourceOverride) > 0 && $this->getPowerPriceCurveJson($sourceOverride) !== '' && (int)$this->ReadPropertyInteger('VAR_TIB_PT15M_Today') === 0) {

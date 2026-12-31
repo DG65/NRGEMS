@@ -2,6 +2,9 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.122.4 (31.12.2026)
+- Neu: Store-Modul „Tibber V.2“ (da8ter) wird automatisch als Preisquelle erkannt (Ahead_Price_Data_15m, sonst _60m), nach Tibber-/Stromanbieter-Modul und von Hand verknüpftem Feld, vor dem Symcon-Strompreis. Preise gelten als „Netzentgelt enthalten“. Statuszeile nennt die Quelle.
+
 ## 0.122.3 (2026-12-31)
 
 - Fix: Meldet der Akku keine Ladegrenze (z. B. Deye über InverterHub), lernte das EMS die Ladeleistung aus Beobachtung und nutzte sie als Obergrenze. Ein einmal niedrig beobachteter Wert hielt das Netzladen dann jede Nacht auf dieser Leistung und bestätigte sich selbst (Detlev, Deye: Netzladestrom am Gerät 18 A → 912 W gelernt, nach Umstellen auf 60 A weiter 912 W). Jetzt gilt ohne Meldung das Größere aus Beobachtung und Grundannahme (Einstellung „max. Ladeleistung“, sonst halbe Kapazität), und Beobachtungen, bei denen der Akku nur dem eigenen Sollwert folgte, zählen nicht mehr.
