@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.122.6' => array('Fix: After pre-discharging, the battery is no longer handed to Tibber before the cheap charging window begins (Tibber otherwise recharged at the expensive evening price). Pre-discharge now uses the energy the battery actually delivers per percent (learned while discharging), so it ends at the planned time instead of too early.'),
     '0.122.5' => array('Fix: If the NRG-Stack electricity provider module supplies no price curve and "Tibber V.2" is used instead, the status line now names "Tibber V.2" as the source in use instead of pointing to the empty field.'),
     '0.122.4' => array('NEW: The Store module "Tibber V.2" is recognised as a price source automatically (variable "Ahead price data for energy optimizer", 15-minute prices preferred). Its prices are Tibber prices including grid fees, so entered grid fee levels are not added twice.'),
     '0.122.3' => array('Fix: without a charge limit reported by the battery (e.g. Deye) the EMS no longer uses the observed charging power as an upper limit. A low value observed once (e.g. limited by an inverter setting) kept grid charging at that power every night.'),
@@ -784,6 +785,8 @@ class EMS extends IPSModule
         $this->RegisterAttributeInteger('SolisGcTries', 0);
         $this->RegisterAttributeInteger('SolisGcTryAt', 0);
         $this->RegisterAttributeInteger('SolisRestoreTarget', -1);   // Speicherbetrieb, der nach dem Freigeben erwartet wird (Rücklesen)
+        $this->RegisterAttributeInteger('PreDischargeUntil', 0);   // 0.122.6: Ende des laufenden Vorentladens (Beginn des billigen Fensters), bis dahin keine Übergabe an Tibber
+        $this->RegisterAttributeString('DischargeLearn', '{}');    // 0.122.6: gelernte Entladeenergie je Prozent {kwhPct, n, soc0, e, ts}
         $this->RegisterAttributeString('ChargeObsCurve',   '{}'); // real beobachtete Ladeleistung (Spitzenwert) je SOC-Stufe {stufe: [kW, Zeitstempel]}
         $this->RegisterAttributeString('NightTargetDay',   '');   // Datum (Y-m-d), an dem das Nachtziel im Nachtfenster erreicht wurde (kein Neustart des Netzladens bei kleinem Rueckgang)
         $this->RegisterAttributeBoolean('BatFull', false);        // Akku war voll und liegt noch ueber der Nachladegrenze (EMS_Planner::isFull)
@@ -3919,7 +3922,9 @@ class EMS extends IPSModule
             return;
         }
         if (($st['hold'] ?? '') === $today || $age < 900) { $save(); return; }
-        if (!$on && ($next === null || $next > 90)) {
+        if (!$on && ($next === null || $next > 90) && time() < (int)$this->ReadAttributeInteger('PreDischargeUntil')) {
+            // 0.122.6: nach dem Vorentladen bekommt Tibber den Akku erst, wenn das billige Fenster begonnen hat
+        } elseif (!$on && ($next === null || $next > 90)) {
             $this->tibberHandoverSwitch($tid, (string)$bat['deviceId'], true, $st, 'plan-idle');
         } elseif ($on && $byEms && $next !== null && $next <= 30) {
             $this->tibberHandoverSwitch($tid, (string)$bat['deviceId'], false, $st, 'plan-action');
@@ -6869,6 +6874,9 @@ class EMS extends IPSModule
         $nowSlot = (int)(((int)date('H') * 60 + (int)date('i')) / 15);
         $end = $this->preDischargeEnd($price, $nowSlot, $feed);
         if ($end === null) { return null; }
+        // 0.122.6: bis zum Beginn des billigen Fensters keine Übergabe an Tibber (Befund Privat 31.12.2026: nach leerem Akku um 23:15
+        // übergeben, Tibber lud sofort zu 22,8 ct, obwohl ab 00:00 11 ct galten)
+        $this->WriteAttributeInteger('PreDischargeUntil', strtotime('today') + $end * 900);
 
         $sum = 0.0; $n = 0;
         for ($k = $nowSlot; $k < $end; $k++) { if ($price[$k] !== null) { $sum += max(0.01, (float)$price[$k]); $n++; } }
@@ -6877,7 +6885,7 @@ class EMS extends IPSModule
 
         $capKwh = $this->batteryCapacityKwh();
         $lim    = $this->getBatteryPowerLimitsKw($this->getInverterEntry(), (float)$this->ReadPropertyInteger('EMS_Max_Power_W'), $capKwh);
-        $eKwh   = ($soc - $floor) / 100.0 * $capKwh;
+        $eKwh   = ($soc - $floor) * $this->dischargeKwhPerPct($capKwh);
         // Zeitgenau: Von der laufenden Viertelstunde ist nur noch der Bruchteil $f uebrig. Wuerde man sie
         // jedes Mal voll rechnen, fiele die Leistung im letzten Slot exponentiell ab und es bliebe Restenergie
         // stehen (Dietmar 19.09.2026: "punktgenau um 00:00 ist nicht schwierig").
@@ -6912,6 +6920,48 @@ class EMS extends IPSModule
                 intdiv($end % 96, 4), ($end % 4) * 15, $this->preDischargeRebuyPrice($price, $end) * 100, $feed * 100, $soc, $floor, $wNow / $sum * 100, $wNow * 100, $exportW / 1000.0),
             'source'     => 'vorentladen',
         );
+    }
+
+    /**
+     * 0.122.6: Entladeenergie je Prozent lernen (Befund Privat 31.12.2026: 1 % gab nur 0,30–0,36 kWh ab statt 0,40 kWh bei 40 kWh,
+     * das Vorentladen war 45 min zu früh fertig). Integriert die Entladeleistung, solange der Akku ohne Unterbrechung entlädt;
+     * nach je 5 Prozentpunkten Rückgang fließt kWh/% gleitend in den gelernten Wert ein.
+     */
+    private function learnDischargeEnergy(float $soc, float $batW): void
+    {
+        $d = json_decode($this->ReadAttributeString('DischargeLearn'), true);
+        if (!is_array($d)) { $d = array(); }
+        $now = time();
+        $ts = (int)($d['ts'] ?? 0);
+        if ($batW < 200.0 || $ts <= 0 || $now - $ts > 300 || $soc > (float)($d['soc0'] ?? -1)) {
+            // Neustart: nicht entladen, Lücke oder Ladestand gestiegen
+            $d['soc0'] = $soc; $d['e'] = 0.0; $d['ts'] = ($batW >= 200.0) ? $now : 0;
+            $this->WriteAttributeString('DischargeLearn', json_encode($d));
+            return;
+        }
+        $d['e'] = (float)($d['e'] ?? 0.0) + $batW / 1000.0 * ($now - $ts) / 3600.0;
+        $d['ts'] = $now;
+        $drop = (float)$d['soc0'] - $soc;
+        if ($drop >= 5.0) {
+            $v = $d['e'] / $drop;
+            $cap = $this->batteryCapacityKwh();
+            if ($cap > 0 && $v > 0.5 * $cap / 100.0 && $v < 1.2 * $cap / 100.0) {
+                $n = (int)($d['n'] ?? 0);
+                $d['kwhPct'] = ($n > 0) ? 0.7 * (float)$d['kwhPct'] + 0.3 * $v : $v;
+                $d['n'] = $n + 1;
+                $d['at'] = $now;
+            }
+            $d['soc0'] = $soc; $d['e'] = 0.0;
+        }
+        $this->WriteAttributeString('DischargeLearn', json_encode($d));
+    }
+
+    /** kWh je Prozent fürs Entladen: gelernt (ab 2 Messungen), sonst Kapazität/100. */
+    private function dischargeKwhPerPct(float $capKwh): float
+    {
+        $d = json_decode($this->ReadAttributeString('DischargeLearn'), true);
+        if (is_array($d) && (int)($d['n'] ?? 0) >= 2 && (float)($d['kwhPct'] ?? 0) > 0) { return (float)$d['kwhPct']; }
+        return $capKwh / 100.0;
     }
 
     /**
@@ -8418,6 +8468,7 @@ class EMS extends IPSModule
             $setW = (int)$this->ReadAttributeInteger('LastGoodwePowerW');
             $selfLimited = ($this->ReadAttributeInteger('LastGoodweMode') === GW_MODE_BAT_CHARGE && $setW > 0 && $obsW >= 0.9 * $setW);
             if ($obsW > 500.0 && !$selfLimited) { $this->learnChargeObserved((float)$s['bat_soc'], $obsW / 1000.0); }
+            $this->learnDischargeEnergy((float)$s['bat_soc'], (float)$s['bat_pow_w']);
             // Nachtziel erreicht? Danach kein Neustart des Netzladens wegen kleinem Rueckgang
             $tgt = (float)$this->ReadPropertyInteger('BAT_SOC_Target_Night');
             if ($this->ReadPropertyBoolean('PLAN_NightGrid_Active') && (int)date('G') < $this->nightWindowEndHour() && (float)$s['bat_soc'] >= $tgt - 0.5

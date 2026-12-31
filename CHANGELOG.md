@@ -2,6 +2,10 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.122.6 (01.01.2027)
+- Korrektur: Keine Übergabe an Tibber, solange ein Vorentladen auf sein billiges Ladefenster wartet (Attribut PreDischargeUntil). Befund Privat 31.12.: Übergabe 23:15, Tibber lud bis 00:00 zu 22–23 ct.
+- Korrektur: Vorentladen rechnet mit gelernter Entladeenergie je Prozent (DischargeLearn, ab zwei 5-%-Messungen, Grenzen 50–120 % von Kapazität/100). Befund Privat: 0,30–0,36 kWh/% statt 0,40, Akku 45 min zu früh leer.
+
 ## 0.122.5 (31.12.2026)
 - Korrektur: Statuszeile Strompreis nennt „Tibber V.2“, wenn der Stromanbieter keine Kurve liefert und „Tibber V.2“ einspringt.
 
