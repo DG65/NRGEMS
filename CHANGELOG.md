@@ -2,6 +2,9 @@
 
 Ältere Versionen: [CHANGELOG-Archiv.md](CHANGELOG-Archiv.md)
 
+## 0.122.7 (01.01.2027)
+- Korrektur: Übergabe an Tibber läuft unter einer Sperre (Semaphore); zwei gleichzeitige Durchläufe schalteten beide und meldeten doppelt. Befund Privat 01.01. 01:45:32 „zurückgeholt“ zweimal.
+
 ## 0.122.6 (01.01.2027)
 - Korrektur: Keine Übergabe an Tibber, solange ein Vorentladen auf sein billiges Ladefenster wartet (Attribut PreDischargeUntil). Befund Privat 31.12.: Übergabe 23:15, Tibber lud bis 00:00 zu 22–23 ct.
 - Korrektur: Vorentladen rechnet mit gelernter Entladeenergie je Prozent (DischargeLearn, ab zwei 5-%-Messungen, Grenzen 50–120 % von Kapazität/100). Befund Privat: 0,30–0,36 kWh/% statt 0,40, Akku 45 min zu früh leer.

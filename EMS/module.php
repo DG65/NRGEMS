@@ -47,6 +47,7 @@ define('EMS_LOG_VERBOSE',     2);
 define('EMS_COLOR_AUTO', 0x2E8B3D); // Gruen: Wert wurde automatisch uebernommen (🔗-Zeilen im Formular)
 // Quelltexte englisch, deutsche Fassung in locale.json; newsBanner() uebersetzt je Zeile.
 define('EMS_NEWS_VERSIONS', array(
+    '0.122.7' => array('Fix: The messages about handing the battery over to Tibber or taking it back no longer appear twice in the log.'),
     '0.122.6' => array('Fix: After pre-discharging, the battery is no longer handed to Tibber before the cheap charging window begins (Tibber otherwise recharged at the expensive evening price). Pre-discharge now uses the energy the battery actually delivers per percent (learned while discharging), so it ends at the planned time instead of too early.'),
     '0.122.5' => array('Fix: If the NRG-Stack electricity provider module supplies no price curve and "Tibber V.2" is used instead, the status line now names "Tibber V.2" as the source in use instead of pointing to the empty field.'),
     '0.122.4' => array('NEW: The Store module "Tibber V.2" is recognised as a price source automatically (variable "Ahead price data for energy optimizer", 15-minute prices preferred). Its prices are Tibber prices including grid fees, so entered grid fee levels are not added twice.'),
@@ -8485,7 +8486,11 @@ class EMS extends IPSModule
         // Status stehen (Tagesplan-Farbmarkierung 0.29.2 liest sie historisch),
         // wird aber jetzt von EMS selbst gesetzt statt vom Nutzer.
         $s['grid_rewards']  = $this->detectGridRewardsActive();
-        try { $this->tibberHandoverTick(); } catch (Throwable $e) { $this->SendDebug('TibberHandover', $e->getMessage(), 0); }
+        // 0.122.7: zwei gleichzeitige Durchläufe lasen denselben Zustand und schalteten beide (Privat 01.01.2027 01:45:32 doppelt „zurückgeholt“)
+        if (IPS_SemaphoreEnter('EMS_TibberHandover_' . $this->InstanceID, 0)) {
+            try { $this->tibberHandoverTick(); } catch (Throwable $e) { $this->SendDebug('TibberHandover', $e->getMessage(), 0); }
+            finally { IPS_SemaphoreLeave('EMS_TibberHandover_' . $this->InstanceID); }
+        }
         $s['tibber_battery'] = $this->detectTibberBatteryControl();
         $this->SetValue('EMS_GridRewards', $s['grid_rewards']);
         $s['wb1_pow_kw']    = $this->readChargerPowerKw(1);
